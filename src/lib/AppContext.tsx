@@ -23,6 +23,69 @@ const SECTOR_SLUG_TO_NOMBRE: Record<string, string> = {
   totumo_galerazamba: 'Totumo – Astilleros – Galerazamba',
 };
 
+export function mapearReporteRemoto(r: Record<string, unknown>): ReporteCiudadano {
+  const rawFoto =
+    r.foto_base64_o_path && r.foto_base64_o_path !== 'false' && r.foto_base64_o_path !== 'null'
+      ? String(r.foto_base64_o_path)
+      : null;
+  let fotosList: string[] | undefined = undefined;
+  if (Array.isArray(r.fotos)) {
+    fotosList = r.fotos as string[];
+  } else if (typeof r.fotos === 'string' && r.fotos.startsWith('[')) {
+    try {
+      fotosList = JSON.parse(r.fotos);
+    } catch {
+      // Ignore parse error
+    }
+  } else if (rawFoto) {
+    fotosList = [rawFoto];
+  }
+
+  const rawVideo =
+    r.video_data_url && r.video_data_url !== 'false' && r.video_data_url !== 'null'
+      ? String(r.video_data_url)
+      : null;
+
+  const sectorSlug = String(r.sector_id || '');
+  const sectorNombre =
+    SECTOR_SLUG_TO_NOMBRE[sectorSlug] ||
+    String(r.sector_nombre || r.sector_id || r.sector || 'Atlántico');
+
+  return {
+    local_id: String(r.client_uuid || r.radicado_local || r.id),
+    remote_id: r.id ? String(r.id) : undefined,
+    created_at: String(
+      r.creado_offline_at || r.fecha_hora_local || r.creado_at || r.timestamp_creacion || new Date().toISOString()
+    ),
+    tipo: String(r.categoria || r.tipo || 'Alerta'),
+    perfil: String(r.perfil_actor || r.perfil_usuario || r.perfil || 'Comunidad'),
+    descripcion: String(r.descripcion || ''),
+    lat: Number(r.latitud ?? r.lat ?? 0),
+    lon: Number(r.longitud ?? r.lon ?? 0),
+    accuracy: Number(r.precision_gps ?? r.accuracy ?? 15),
+    sector: sectorNombre,
+    prioridad: String(r.prioridad || 'MEDIA').toUpperCase() as ReporteCiudadano['prioridad'],
+    dentro_manglar: Boolean(r.dentro_poligono ?? r.dentro_manglar),
+    confiabilidad_gps: String(
+      r.confiabilidad_gps || 'MEDIA'
+    ).toUpperCase() as ReporteCiudadano['confiabilidad_gps'],
+    foto_data_url: rawFoto || (fotosList && fotosList[0]) || null,
+    fotos: fotosList,
+    video_data_url: rawVideo,
+    audio_transcript: r.audio_transcript ? String(r.audio_transcript) : undefined,
+    foto_hash: (r.foto_hash as string) || null,
+    ia_confidence_score: Number(r.ia_score_confianza ?? r.score_confianza ?? 75),
+    ia_detalle: String(r.ia_motivo || r.motivo_ia || 'Sin análisis IA registrado aún.'),
+    ia_es_spam: typeof r.ia_es_spam === 'boolean' ? r.ia_es_spam : null,
+    ia_coincide_reporte: typeof r.ia_coincide_reporte === 'boolean' ? r.ia_coincide_reporte : null,
+    ia_tipo_amenaza: r.ia_tipo_amenaza ? String(r.ia_tipo_amenaza) : null,
+    contacto_privado: r.contacto_privado ? String(r.contacto_privado) : null,
+    nombre_actor: r.nombre_actor ? String(r.nombre_actor) : null,
+    estado_cra: String(r.estado_expediente || r.estado || 'recibido'),
+    sync_status: 'sincronizado',
+  };
+}
+
 export interface ToastItem {
   id: number;
   msg: string;
@@ -115,68 +178,7 @@ export function AppProvider({
             : Array.isArray(data.reportes)
               ? data.reportes
               : [];
-          remotos = items.map((r: Record<string, unknown>) => {
-            const rawFoto =
-              r.foto_base64_o_path && r.foto_base64_o_path !== 'false' && r.foto_base64_o_path !== 'null'
-                ? String(r.foto_base64_o_path)
-                : null;
-            let fotosList: string[] | undefined = undefined;
-            if (Array.isArray(r.fotos)) {
-              fotosList = r.fotos as string[];
-            } else if (typeof r.fotos === 'string' && r.fotos.startsWith('[')) {
-              try {
-                fotosList = JSON.parse(r.fotos);
-              } catch {
-                // Ignore parse error
-              }
-            } else if (rawFoto) {
-              fotosList = [rawFoto];
-            }
-
-            const rawVideo =
-              r.video_data_url && r.video_data_url !== 'false' && r.video_data_url !== 'null'
-                ? String(r.video_data_url)
-                : null;
-
-            const sectorSlug = String(r.sector_id || '');
-            const sectorNombre =
-              SECTOR_SLUG_TO_NOMBRE[sectorSlug] ||
-              String(r.sector_nombre || r.sector_id || r.sector || 'Atlántico');
-
-            return {
-              local_id: String(r.client_uuid || r.radicado_local || r.id),
-              remote_id: r.id ? String(r.id) : undefined,
-              created_at: String(
-                r.creado_offline_at || r.fecha_hora_local || r.creado_at || r.timestamp_creacion || new Date().toISOString()
-              ),
-              tipo: String(r.categoria || r.tipo || 'Alerta'),
-              perfil: String(r.perfil_actor || r.perfil_usuario || r.perfil || 'Comunidad'),
-              descripcion: String(r.descripcion || ''),
-              lat: Number(r.latitud ?? r.lat ?? 0),
-              lon: Number(r.longitud ?? r.lon ?? 0),
-              accuracy: Number(r.precision_gps ?? r.accuracy ?? 15),
-              sector: sectorNombre,
-              prioridad: String(r.prioridad || 'MEDIA').toUpperCase() as ReporteCiudadano['prioridad'],
-              dentro_manglar: Boolean(r.dentro_poligono ?? r.dentro_manglar),
-              confiabilidad_gps: String(
-                r.confiabilidad_gps || 'MEDIA'
-              ).toUpperCase() as ReporteCiudadano['confiabilidad_gps'],
-              foto_data_url: rawFoto || (fotosList && fotosList[0]) || null,
-              fotos: fotosList,
-              video_data_url: rawVideo,
-              audio_transcript: r.audio_transcript ? String(r.audio_transcript) : undefined,
-              foto_hash: (r.foto_hash as string) || null,
-              ia_confidence_score: Number(r.ia_score_confianza ?? r.score_confianza ?? 75),
-              ia_detalle: String(r.ia_motivo || r.motivo_ia || 'Sin análisis IA registrado aún.'),
-              ia_es_spam: typeof r.ia_es_spam === 'boolean' ? r.ia_es_spam : null,
-              ia_coincide_reporte: typeof r.ia_coincide_reporte === 'boolean' ? r.ia_coincide_reporte : null,
-              ia_tipo_amenaza: r.ia_tipo_amenaza ? String(r.ia_tipo_amenaza) : null,
-              contacto_privado: r.contacto_privado ? String(r.contacto_privado) : null,
-              nombre_actor: r.nombre_actor ? String(r.nombre_actor) : null,
-              estado_cra: String(r.estado_expediente || r.estado || 'recibido'),
-              sync_status: 'sincronizado',
-            };
-          });
+          remotos = items.map((r: Record<string, unknown>) => mapearReporteRemoto(r));
         }
       } catch {
         // Offline fallback

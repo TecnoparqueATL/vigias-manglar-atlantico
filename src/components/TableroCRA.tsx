@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import useSWR from 'swr';
+import { mapearReporteRemoto } from '@/lib/AppContext';
 import dynamic from 'next/dynamic';
 import {
   Activity,
@@ -306,7 +308,7 @@ export default function TableroCRA({
         : `Expediente actualizado localmente: ${label}`,
       'ok'
     );
-    await onRefresh();
+    await Promise.all([onRefresh(), mutatePagina()]);
     setActualizandoEstadoId(null);
   };
 
@@ -350,12 +352,49 @@ export default function TableroCRA({
     return true;
   });
 
-  const totalPaginas = Math.max(1, Math.ceil(filtrados.length / porPagina));
-  const paginaSegura = Math.min(paginaActual, totalPaginas);
-  const paginados = filtrados.slice(
-    (paginaSegura - 1) * porPagina,
-    paginaSegura * porPagina
+  const usaPaginadoServidor =
+    !filtroSector &&
+    !filtroPrioridad &&
+    !busquedaTexto &&
+    typeof navigator !== 'undefined' &&
+    navigator.onLine;
+
+  const swrKey = usaPaginadoServidor
+    ? `/hackaton/api/reportes?page=${paginaActual}&limit=${porPagina}${
+        filtroEstado ? `&estado=${encodeURIComponent(filtroEstado)}` : ''
+      }`
+    : null;
+
+  const { data: paginaRemota, mutate: mutatePagina } = useSWR(
+    swrKey,
+    async (url: string) => {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) throw new Error('Error cargando página');
+      const json = (await res.json()) as {
+        total?: number;
+        page?: number;
+        total_paginas?: number;
+        reportes?: Array<Record<string, unknown>>;
+      };
+      return {
+        total: Number(json.total ?? 0),
+        totalPaginas: Math.max(1, Number(json.total_paginas ?? 1)),
+        items: (json.reportes || []).map((r) => mapearReporteRemoto(r)),
+      };
+    },
+    { refreshInterval: 5000, keepPreviousData: true }
   );
+
+  const totalRegistros = usaPaginadoServidor && paginaRemota ? paginaRemota.total : filtrados.length;
+  const totalPaginas =
+    usaPaginadoServidor && paginaRemota
+      ? paginaRemota.totalPaginas
+      : Math.max(1, Math.ceil(filtrados.length / porPagina));
+  const paginaSegura = Math.min(paginaActual, totalPaginas);
+  const paginados =
+    usaPaginadoServidor && paginaRemota
+      ? paginaRemota.items
+      : filtrados.slice((paginaSegura - 1) * porPagina, paginaSegura * porPagina);
 
   useEffect(() => {
     setPaginaActual(1);
@@ -978,8 +1017,8 @@ export default function TableroCRA({
                       <span className="text-xs text-slate-600">
                         Mostrando{' '}
                         <b>{(paginaSegura - 1) * porPagina + 1}</b>–
-                        <b>{Math.min(paginaSegura * porPagina, filtrados.length)}</b> de{' '}
-                        <b>{filtrados.length}</b> reportes (Página <b>{paginaSegura}</b> de{' '}
+                        <b>{Math.min(paginaSegura * porPagina, totalRegistros)}</b> de{' '}
+                        <b>{totalRegistros}</b> reportes (Página <b>{paginaSegura}</b> de{' '}
                         <b>{totalPaginas}</b>)
                       </span>
                       <label className="inline-flex items-center gap-1.5 text-xs text-slate-600">
