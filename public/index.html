@@ -3,40 +3,91 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0f3d2e" />
-  <meta name="description" content="Vigías del Manglar Atlántico — PWA Offline-First para monitoreo ciudadano y gestión C.R.A." />
+  <meta name="theme-color" content="#253526" />
+  <meta name="description" content="Vigías del Manglar Atlántico — PWA Offline-First de ciencia ciudadana y monitoreo ambiental C.R.A." />
   <title>Vigías del Manglar — Atlántico C.R.A.</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=Merriweather:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <img src="./icons/icon.svg" alt="Logo Manglar" class="brand-icon" />
-      <div>
-        <h1>Vigías del Manglar</h1>
-        <p class="subtitle">Atlántico · Ciencia Ciudadana &amp; C.R.A.</p>
+  <!-- Barra superior oscura estilo Green Nature -->
+  <div class="utility-bar">
+    <div class="utility-inner">
+      <span class="utility-info">🌿 ManglarHack Atlántico 2026 · C.R.A. &amp; Ciencia Ciudadana</span>
+      <div class="status-group">
+        <span id="net-badge" class="badge badge-online">● En línea</span>
+        <button id="btn-sync" class="btn-sync" title="Sincronizar reportes pendientes">
+          ↻ Sincronizar (<span id="pending-count">0</span>)
+        </button>
       </div>
     </div>
-    <div class="status-group">
-      <span id="net-badge" class="badge badge-online">● En línea</span>
-      <button id="btn-sync" class="btn btn-sm btn-outline" title="Sincronizar reportes pendientes">
-        ↻ Sincronizar (<span id="pending-count">0</span>)
-      </button>
+  </div>
+
+  <!-- Header principal limpio -->
+  <header class="main-header">
+    <div class="header-inner">
+      <div class="brand">
+        <img src="./icons/icon.svg" alt="Logo Manglar" class="brand-icon" />
+        <div>
+          <h1>VIGÍAS DEL MANGLAR</h1>
+          <p class="subtitle">Atlántico · Monitoreo en Tiempo Real</p>
+        </div>
+      </div>
+
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-tab="reportar" role="tab">Reportar</button>
+        <button class="tab" data-tab="mapa" role="tab">Mapa &amp; Clima</button>
+        <button class="tab" data-tab="cra" role="tab">Panel C.R.A.</button>
+      </nav>
     </div>
   </header>
 
-  <nav class="tabs" role="tablist">
-    <button class="tab active" data-tab="reportar" role="tab">📍 Reportar</button>
-    <button class="tab" data-tab="mapa" role="tab">🗺️ Mapa &amp; Clima</button>
-    <button class="tab" data-tab="cra" role="tab">🏛️ Panel C.R.A.</button>
-  </nav>
+  <!-- Hero banner compacto estilo Green Nature -->
+  <section class="hero-banner">
+    <div class="hero-overlay">
+      <div class="hero-content">
+        <span class="hero-kicker">C.R.A. ATLÁNTICO · PWA OFFLINE-FIRST</span>
+        <h2>Protejamos los Manglares del Atlántico</h2>
+        <p class="hero-sub">Captura ciudadana georreferenciada con validación espacial en campo, telemetría ambiental en vivo y datos abiertos para la conservación.</p>
+      </div>
+      <div class="hero-pillars">
+        <div class="pillar-card">
+          <span class="pillar-icon">🌿</span>
+          <strong>774.8 ha</strong>
+          <small>Manglar Probable 2025</small>
+        </div>
+        <div class="pillar-card">
+          <span class="pillar-icon">🗺️</span>
+          <strong>4 Sectores</strong>
+          <small>Zonificación C.R.A.</small>
+        </div>
+        <div class="pillar-card">
+          <span class="pillar-icon">🌊</span>
+          <strong>125,000 tC</strong>
+          <small>Stock Carbono Azul</small>
+        </div>
+        <div class="pillar-card pillar-accent">
+          <span class="pillar-icon">📡</span>
+          <strong>100% Offline</strong>
+          <small>IndexedDB + GPS GNSS</small>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <main class="container">
     <!-- VISTA 1: REPORTE CIUDADANO OFFLINE-FIRST -->
     <section id="view-reportar" class="view active">
+      <div class="section-heading">
+        <h3>Reporte Ciudadano en Campo</h3>
+        <p>Funciona sin conexión a internet dentro del manglar y sincroniza automáticamente al recuperar señal.</p>
+      </div>
+
       <div class="grid-2">
         <div class="card">
           <div class="card-header">
@@ -70,7 +121,7 @@
         <form id="form-reporte" class="card">
           <div class="card-header">
             <h2>2. Evidencia y Reporte</h2>
-            <span class="badge badge-neutral">Offline-Ready</span>
+            <span class="badge badge-online">Offline-Ready</span>
           </div>
 
           <label class="field">
@@ -116,7 +167,7 @@
             <div id="ia-filter-badge" class="ia-status"></div>
           </div>
 
-          <button type="submit" class="btn btn-accent btn-block">
+          <button type="submit" class="btn btn-gold btn-block">
             💾 Guardar Reporte (Offline / Enviar)
           </button>
           <div id="form-feedback" class="feedback hidden"></div>
@@ -126,11 +177,16 @@
 
     <!-- VISTA 2: MAPA OFICIAL Y TELEMETRÍA -->
     <section id="view-mapa" class="view">
+      <div class="section-heading">
+        <h3>Visor Satelital y Telemetría Ambiental</h3>
+        <p>Monitoreo histórico 2015–2026 de los 4 sectores del Atlántico y condiciones climáticas en vivo.</p>
+      </div>
+
       <div class="card">
         <div class="card-header wrap">
           <div>
-            <h2>Mapa Satelital C.R.A. (2015–2026)</h2>
-            <p class="muted">4 sectores oficiales, 774.8 ha de manglar probable, parches en riesgo y cambios confirmados.</p>
+            <h2>Capas Oficiales C.R.A.</h2>
+            <p class="muted">Selecciona un sector para hacer zoom y consultar su clima y oleaje actual.</p>
           </div>
           <div id="sector-buttons" class="sector-pills"></div>
         </div>
@@ -150,7 +206,7 @@
           <h3>🌦️ Telemetría en Vivo (Open-Meteo)</h3>
           <p id="telemetry-sector-name" class="muted">Selecciona un sector</p>
           <div id="telemetry-cards" class="kpi-mini-grid">
-            <div class="kpi-mini"><small>Temp</small><strong id="tel-temp">—</strong></div>
+            <div class="kpi-mini"><small>Temperatura</small><strong id="tel-temp">—</strong></div>
             <div class="kpi-mini"><small>Viento</small><strong id="tel-wind">—</strong></div>
             <div class="kpi-mini"><small>Lluvia</small><strong id="tel-rain">—</strong></div>
             <div class="kpi-mini"><small>Oleaje</small><strong id="tel-wave">—</strong></div>
@@ -176,6 +232,11 @@
 
     <!-- VISTA 3: PANEL C.R.A. Y EXPORTACIÓN -->
     <section id="view-cra" class="view">
+      <div class="section-heading">
+        <h3>Panel Institucional C.R.A. &amp; Datos Abiertos</h3>
+        <p>Seguimiento de expedientes ciudadanos, priorización y descarga en formatos estándar.</p>
+      </div>
+
       <div class="kpi-grid">
         <div class="card kpi"><small>Total Reportes</small><strong id="kpi-total">0</strong></div>
         <div class="card kpi"><small>Pendientes Sync (Offline)</small><strong id="kpi-pending">0</strong></div>
@@ -220,6 +281,18 @@
       </div>
     </section>
   </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div>
+        <strong>Vigías del Manglar · Atlántico 2026</strong>
+        <p>Prototipo PWA Offline-First para la Corporación Autónoma Regional del Atlántico (C.R.A.).</p>
+      </div>
+      <div class="footer-meta">
+        <span>Datos base: C.R.A. (2015–2026) · Open-Meteo · OpenStreetMap</span>
+      </div>
+    </div>
+  </footer>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script type="module" src="./js/app.js"></script>
