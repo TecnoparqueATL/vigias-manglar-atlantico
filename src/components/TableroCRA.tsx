@@ -285,7 +285,7 @@ export default function TableroCRA({
 
     if (rep.remote_id && typeof navigator !== 'undefined' && navigator.onLine) {
       try {
-        const res = await fetch(`/hackaton/api/reportes/${rep.remote_id}/estado`, {
+        const res = await fetch(`/hackaton/api/reportes/${rep.remote_id}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ estado: nuevoEstado }),
