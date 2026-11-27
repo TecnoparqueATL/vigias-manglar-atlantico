@@ -1,7 +1,55 @@
 const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
 const port = process.env.PORT || 3100;
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const DATOS_DIR = path.join(__dirname, 'datos', 'procesados');
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.geojson': 'application/geo+json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.webp': 'image/webp'
+};
+
+function sendFileSafe(res, baseDir, relPath) {
+  const safePath = path.normalize(relPath).replace(/^(\.\.[/\\])+/, '');
+  const fullPath = path.join(baseDir, safePath);
+  if (!fullPath.startsWith(baseDir)) {
+    res.writeHead(403);
+    return res.end('Prohibido');
+  }
+  fs.readFile(fullPath, (err, data) => {
+    if (err) {
+      res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+      return res.end('No encontrado');
+    }
+    const ext = path.extname(fullPath).toLowerCase();
+    res.writeHead(200, { 'content-type': MIME_TYPES[ext] || 'application/octet-stream' });
+    res.end(data);
+  });
+}
+
 http.createServer((req, res) => {
-  if (req.url === '/salud') { res.writeHead(200, {'content-type':'application/json'}); return res.end('{"ok":true}'); }
-  res.writeHead(200, {'content-type':'text/html; charset=utf-8'});
-  res.end('<!doctype html><meta name=viewport content="width=device-width"><title>ManglarHack</title><body style="font-family:system-ui;display:grid;place-items:center;min-height:100vh;margin:0;background:#0f2e24;color:#e6f4ec"><div style="text-align:center"><h1>🌿 ManglarHack 2026</h1><p>Entorno en construcción</p></div>');
+  const urlPath = (req.url || '/').split('?')[0];
+
+  if (urlPath === '/salud') {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    return res.end('{"ok":true}');
+  }
+
+  if (urlPath.startsWith('/datos/procesados/')) {
+    const rel = urlPath.replace('/datos/procesados/', '');
+    return sendFileSafe(res, DATOS_DIR, rel);
+  }
+
+  const target = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
+  return sendFileSafe(res, PUBLIC_DIR, target);
 }).listen(port, '127.0.0.1', () => console.log('manglar escuchando en', port));

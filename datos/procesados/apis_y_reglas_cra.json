@@ -1,0 +1,79 @@
+{
+  "fuente_portal": "https://manglarcra.netlify.app/",
+  "apis_externas_en_vivo": [
+    {
+      "nombre": "INVEMAR - Manglares de Colombia (ArcGIS REST)",
+      "url": "https://gis.invemar.org.co/arcgis/rest/services/Hosted/Manglares_Colombia/FeatureServer/0",
+      "ejemplo_query_geojson": "https://gis.invemar.org.co/arcgis/rest/services/Hosted/Manglares_Colombia/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson"
+    },
+    {
+      "nombre": "IDEAM Datos Abiertos - Temperatura (Estación Aeropuerto Ernesto Cortissoz 0029045190)",
+      "portal": "https://www.datos.gov.co/d/sbwg-7ju4",
+      "api_socrata": "https://www.datos.gov.co/resource/sbwg-7ju4.json?codigoestacion=0029045190&$order=fechaobservacion%20DESC&$limit=100"
+    },
+    {
+      "nombre": "NOAA - Índice ONI (El Niño / La Niña)",
+      "url": "https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt"
+    }
+  ],
+  "estados_flujo_cra": [
+    "Propuesta",
+    "En revisión",
+    "Con observaciones",
+    "Aprobada",
+    "En ejecución",
+    "Cerrada"
+  ],
+  "zonificacion_plan_manejo": {
+    "Preservación": {
+      "color": "#1f78b4",
+      "prioridad": "Alta"
+    },
+    "Restauración": {
+      "color": "#33a02c",
+      "prioridad": "Alta"
+    },
+    "Recuperación": {
+      "color": "#ff7f00",
+      "prioridad": "Media"
+    },
+    "Rehabilitación": {
+      "color": "#cab2d6",
+      "prioridad": "Media"
+    }
+  },
+  "listas_chequeo_res_1263_2018": {
+    "Siembra": [
+      "Especie y procedencia del material vegetal (vivero local o propágulos del mismo sector).",
+      "Sitio dentro del manglar probable, de las áreas por revisar o de la zona de restauración del plan.",
+      "Temporada: inicio en época de lluvias, salinidad y marea verificadas.",
+      "Permiso o concepto de la Corporación según la Resolución 1263 de 2018.",
+      "Participación comunitaria acordada por escrito.",
+      "Plan de monitoreo: supervivencia a 3, 6 y 12 meses con fotografías ubicadas."
+    ],
+    "Restauración hidrológica": [
+      "Diagnóstico del flujo de agua: caños taponados, diques, salinidad.",
+      "Diseño de la intervención con cotas y volumen de sedimento.",
+      "Concepto de la autoridad ambiental y, si aplica, de la autoridad marítima.",
+      "Manejo de sedimentos y residuos.",
+      "Medidas para no afectar pesca ni acceso de las comunidades.",
+      "Línea base de espejo de agua y turbidez del workflow para comparar."
+    ],
+    "Solución basada en la naturaleza": [
+      "Problema que atiende (erosión, inundación, calidad del agua) y evidencia.",
+      "Alternativa gris descartada y por qué.",
+      "Diseño con especies nativas y materiales biodegradables.",
+      "Mantenimiento previsto a cinco años y responsable.",
+      "Indicadores de servicio: retroceso costero, altura del dosel, carbono.",
+      "Consulta previa verificada cuando aplique."
+    ],
+    "Conservación y vigilancia": [
+      "Área de vigilancia definida sobre el mapa.",
+      "Protocolo de reporte de tala, relleno o vertimiento.",
+      "Vínculo con la Corporación y la Policía Ambiental.",
+      "Capacitación de vigías comunitarios.",
+      "Registro fotográfico periódico.",
+      "Seguimiento trimestral con la capa de cambios del workflow."
+    ]
+  }
+}

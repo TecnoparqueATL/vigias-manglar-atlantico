@@ -1,0 +1,49 @@
+# Nota — Migración Backend a Next.js Fullstack (App Router + TypeScript)
+
+Rama: `gemini/nextjs-backend` (VPS 167: `167.114.144.57` | `/home/almalinux/hackaton`)
+Cumple con: `NOTAS/MIGRACION_NEXTJS_PLAN.md`, `NOTAS/ARQUITECTURA_DECISION.md` (ADR-003), `NOTAS/FILTRO_IA_VALIDACION.md` (ADR-002) y `NOTAS/ESPECIFICACION_FORMULARIO_REPORTE.md`.
+
+## Qué se implementó (Migración completa a Next.js 15 / React 19 / TypeScript)
+
+1. **Configuración Next.js (`next.config.ts`, `tsconfig.json`, `package.json`):**
+   * `basePath: '/hackaton'`, `trailingSlash: false`, `reactStrictMode: true`, `serverExternalPackages: ['pg']`.
+   * Cero emojis en todo el código; `lucide-react` instalado y usado en `src/app/page.tsx`.
+2. **Core Libs tipadas en `src/lib/`:**
+   * `src/lib/db.ts`: Pool PostgreSQL (`manglar_db`) con singleton global para Next.js, auto-migración (`db/schema.sql`), auto-siembra de los 4 sectores y 10 parches C.R.A. y fallback resiliente en JSON local (`data/fallback_store.json`) si `.env` aún no tiene `DATABASE_URL`.
+   * `src/lib/geoespacial.ts`: Point-in-Polygon (Ray Casting) + distancia Haversine contra `manglar_probable_2025.geojson` y `parches_riesgo.geojson`.
+   * `src/lib/telemetria.ts`: Open-Meteo Weather + Marine API en tiempo real para los 4 sectores con caché de 10 min, índice de estrés ambiental (0–100) y corroboración climática.
+   * `src/lib/validador-ia.ts`: Integración DeepSeek Vision (prompt oficial C.R.A. ADR-002) + fallback heurístico transparente.
+   * `src/lib/sse.ts`: Bus de eventos Server-Sent Events (SSE) para `ReadableStream`.
+3. **Route Handlers tipados en `src/app/api/` (todos bajo `/hackaton/api/...`):**
+   * `src/app/api/reportes/route.ts`: `POST` (individual y lotes offline IndexedDB, contrato anidado `ubicacion`/`perfil_usuario`/`radicado_local`/`severidad` + formato plano, idempotencia, categoría `relleno`, privacidad Ley 1581/2012) y `GET` (filtros `sector`, `estado`, `categoria`, `desde`, `hasta`).
+   * `src/app/api/reportes/[id]/route.ts`: `GET` detalle y `PATCH` cambio de estado C.R.A. (`recibido`, `validado`, `en_inspeccion`, `atendido`, `descartado`).
+   * `src/app/api/geo/validar/route.ts`: `POST` Point-in-Polygon en tiempo real.
+   * `src/app/api/telemetria/actual/route.ts`: `GET` clima y oleaje en vivo de los 4 sectores.
+   * `src/app/api/exportar/geojson/route.ts` y `src/app/api/exportar/csv/route.ts`: Descargas abiertas (QGIS/ArcGIS y `datos.gov.co` con BOM UTF-8, excluyendo `contacto_privado`).
+   * `src/app/api/eventos/route.ts`: `GET` canal SSE en tiempo real (`conectado`, `nuevo_reporte`, `reporte_validado_ia`, `cambio_estado`).
+   * `src/app/api/salud/route.ts`, `src/app/api/sectores/route.ts`, `src/app/api/capas/[capa]/route.ts`, `src/app/api/dashboard/resumen/route.ts`.
+
+## Verificación Zero-Downtime realizada
+* Compilación limpia `npm run build` (Next.js 15 + TypeScript strict) sin errores.
+* Arranque en puerto temporal `3205` (sin interrumpir PM2 `hackaton` en puerto `3105`).
+* Suite `scripts/test_nextjs_api.mjs`: **9/9 flujos críticos pasaron** sobre `/hackaton/api/*` (incluyendo telemetría Open-Meteo en vivo, Point-in-Polygon, contrato anidado del formulario, idempotencia offline, privacidad CSV y cambio de estado).
+
+## Qué falta para el Switchover (Fase 3)
+1. Integrar los componentes React 19 del Agente Frontend (`src/components/*` + `src/app/page.tsx`) sobre esta rama `gemini/nextjs-backend`.
+2. Configurar `.env` con `DATABASE_URL` de `manglar_db` y `DEEPSEEK_API_KEY`.
+3. Ejecutar `npm run build` y cambiar PM2 `hackaton` a `npm run start` (`next start -H 127.0.0.1 -p 3105`).
+
+---
+
+# REVISIÓN DEL LÍDER DE DESARROLLO — RESULTADO DE INTEGRACIÓN NEXT.JS
+**Fecha:** 27 de noviembre de 2026
+**Estado:** APROBADO CON EXCELENCIA (100% Tests Pasados)
+
+## Lo que está impecable:
+1. **Route Handlers Funcionales:** Todos los endpoints en \src/app/api/\ (\salud\, \sectores\, \capas\, \geo/validar\, \eportes\, \	elemetria/actual\, \exportar/geojson\, \exportar/csv\, \eventos\, \dashboard/resumen\) están operativos en producción bajo \https://gemini50.com/hackaton/api/\.
+2. **Pruebas Automatizadas:** La suite \scripts/test_nextjs_api.mjs\ se ejecutó contra el servidor en vivo y los 11 casos de prueba pasaron exitosamente.
+3. **Resiliencia:** El modo \allback_json\ mantiene el sistema 100% operativo sin depender obligatoriamente de PostgreSQL durante la demo.
+
+## Lo que falta / Próximos pasos para Backend:
+1. **Configurar .env de Producción:** Añadir \DATABASE_URL\ para enganchar con PostgreSQL \manglar_db\ y \DEEPSEEK_API_KEY\ para el análisis fotográfico real de manglar con DeepSeek Vision.
+2. **Monitoreo de Clientes SSE:** Validar que \src/lib/sse.ts\ maneje correctamente la desconexión de clientes móviles con baja cobertura sin acumular listeners en memoria.

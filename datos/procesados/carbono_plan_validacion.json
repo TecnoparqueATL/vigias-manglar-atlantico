@@ -1,0 +1,390 @@
+{
+  "carbono_azul": {
+    "base_ha": 465,
+    "c_ha": 270,
+    "comp": {
+      "suelo": 248,
+      "aerea": 17,
+      "raices": 4.5
+    },
+    "reserva_tC": 125000,
+    "alto_c_ha": 455,
+    "ent_manglar_tC": 753,
+    "ent_cienagas": {
+      "Totumo": 878,
+      "Mallorquín": 523,
+      "Balboa": 96,
+      "Manatíes": 20,
+      "El Salado": 1
+    },
+    "ent_cienagas_tot": 1518,
+    "tasa_cienaga": 0.64,
+    "espejo_ha": 2372,
+    "sect": [
+      {
+        "k": "1",
+        "n": "Mallorquín – Bocas de Ceniza",
+        "ha": 261.7,
+        "tC": 70659
+      },
+      {
+        "k": "2",
+        "n": "Puerto Colombia – Balboa – Puerto Velero",
+        "ha": 59.7,
+        "tC": 16119
+      },
+      {
+        "k": "3",
+        "n": "Tubará – Juan de Acosta",
+        "ha": 26.9,
+        "tC": 7263
+      },
+      {
+        "k": "4",
+        "n": "Totumo – Astilleros – Galerazamba",
+        "ha": 116.4,
+        "tC": 31428
+      }
+    ],
+    "grad": [
+      {
+        "franja_este_m": "506940-510000",
+        "ha": 12.6,
+        "altura_eth_mediana_m": 7.4,
+        "altura_tandemx_mediana_m": null,
+        "biomasa_satelital_t_ha": 20.1
+      },
+      {
+        "franja_este_m": "510000-512500",
+        "ha": 97.2,
+        "altura_eth_mediana_m": 8.3,
+        "altura_tandemx_mediana_m": 10.1,
+        "biomasa_satelital_t_ha": 21.8
+      },
+      {
+        "franja_este_m": "512500-514500",
+        "ha": 103.4,
+        "altura_eth_mediana_m": 14.0,
+        "altura_tandemx_mediana_m": 11.6,
+        "biomasa_satelital_t_ha": 48.9
+      },
+      {
+        "franja_este_m": "514500-516500",
+        "ha": 46.6,
+        "altura_eth_mediana_m": 14.8,
+        "altura_tandemx_mediana_m": 13.3,
+        "biomasa_satelital_t_ha": 53.7
+      },
+      {
+        "franja_este_m": "516500-520140",
+        "ha": 87.8,
+        "altura_eth_mediana_m": 12.0,
+        "altura_tandemx_mediana_m": 8.2,
+        "biomasa_satelital_t_ha": 38.6
+      }
+    ],
+    "clase": [
+      {
+        "clase": "borde, hasta 30 m del agua abierta",
+        "ha": 76.4,
+        "altura_eth_mediana_m": 10.4,
+        "biomasa_satelital_t_ha": 30.6,
+        "suelo_maxwell_tC_ha": 259.0,
+        "ha_con_dato_suelo": 7.3
+      },
+      {
+        "clase": "intermedio, 30 a 150 m",
+        "ha": 223.4,
+        "altura_eth_mediana_m": 10.0,
+        "biomasa_satelital_t_ha": 32.0,
+        "suelo_maxwell_tC_ha": 269.0,
+        "ha_con_dato_suelo": 23.8
+      },
+      {
+        "clase": "interior, más de 150 m",
+        "ha": 475.1,
+        "altura_eth_mediana_m": 11.0,
+        "biomasa_satelital_t_ha": 37.6,
+        "suelo_maxwell_tC_ha": 231.0,
+        "ha_con_dato_suelo": 35.6
+      }
+    ],
+    "perdida": {
+      "ha": 36.4,
+      "biomasa_aerea_2015_t_ha": 26.6,
+      "cobertura_tandemx": 0.78,
+      "carbono_aereo_perdido_tC": 437.0,
+      "suelo_maxwell_tC_ha": 225.0,
+      "cobertura_maxwell": 0.85,
+      "suelo_expuesto_tC": 8180.0
+    },
+    "suelo": {
+      "media": 247.5694122314453,
+      "inferior": 81.70874786376953,
+      "superior": 418.9173889160156,
+      "ha": 66.74
+    },
+    "eq": {
+      "persona_tCO2": 5.43,
+      "carro_tCO2": 7.4,
+      "bq_hab": 1342818
+    }
+  },
+  "plan_manejo_cra": {
+    "ha_total": 19834,
+    "poligonos": 5199,
+    "por_accion": {
+      "Preservación": 10070,
+      "Restauración": 6088,
+      "Recuperación": 2938,
+      "Rehabilitación": 738
+    },
+    "manglar_por_accion": {
+      "Preservación": 415.8,
+      "Restauración": 70.0,
+      "Recuperación": 63.8,
+      "Rehabilitación": 4.4
+    },
+    "manglar_fuera": 221,
+    "img": "img/plan.png",
+    "colores": {
+      "Preservación": "#1f78b4",
+      "Restauración": "#33a02c",
+      "Recuperación": "#ff7f00",
+      "Rehabilitación": "#cab2d6"
+    }
+  },
+  "validacion_modelo": {
+    "referencia": {
+      "modelo": "referencia (todas las variables)",
+      "puntos": 325,
+      "manglar_consenso": 104,
+      "exactitud": 0.877,
+      "usuario": 0.808,
+      "productor": 0.808,
+      "f1": 0.808,
+      "auc": 0.927,
+      "falsos_positivos_por_tipo": {
+        "H": 5,
+        "U": 5,
+        "A": 3,
+        "a": 3,
+        "F": 2,
+        "S": 1,
+        "q": 1
+      }
+    },
+    "temporal": {
+      "modelo": "temporal (Sentinel-2, Sentinel-1, elevación)",
+      "puntos": 325,
+      "manglar_consenso": 104,
+      "exactitud": 0.862,
+      "usuario": 0.781,
+      "productor": 0.788,
+      "f1": 0.785,
+      "auc": 0.926,
+      "falsos_positivos_por_tipo": {
+        "H": 8,
+        "U": 4,
+        "A": 3,
+        "a": 3,
+        "S": 2,
+        "F": 2,
+        "q": 1
+      }
+    },
+    "importancias_referencia": {
+      "elevación": 0.062,
+      "S2 B11 mínimo": 0.052,
+      "S2 B04 mediana": 0.047,
+      "S2 NDVI mediana": 0.046,
+      "S2 NDVI máximo": 0.045,
+      "S2 MVI mediana": 0.043,
+      "S2 NDVI mínimo": 0.039,
+      "S2 LSWI máximo": 0.035,
+      "S2 B04 mínimo": 0.034,
+      "S2 B04 máximo": 0.033,
+      "S2 B8A máximo": 0.032,
+      "S2 B03 mediana": 0.032
+    },
+    "ambiguos": {
+      "total": 199,
+      "manglar": 81,
+      "indeciso": 68,
+      "no_manglar": 50
+    },
+    "coincidencia_con_capas": {
+      "Capa Nacional de Manglares 2020": {
+        "capa_ha": 535.6,
+        "interseccion_ha": 349.6,
+        "f1": 0.53
+      },
+      "Corporación e Instituto de Investigaciones Marinas y Costeras 2017": {
+        "capa_ha": 757.6,
+        "interseccion_ha": 410.9,
+        "f1": 0.54
+      },
+      "Portafolio de ecosistemas de la Corporación": {
+        "capa_ha": 570.8,
+        "interseccion_ha": 236.4,
+        "f1": 0.35
+      }
+    },
+    "en_observacion_ha": {
+      "manglar con dosel más seco en 2026": 144.6
+    },
+    "puntos_sin_arboles_marcados_como_manglar": "1 de 173",
+    "por_tipo_interpretado_en_mapa": {
+      "A": {
+        "sum": 39,
+        "count": 107
+      },
+      "F": {
+        "sum": 0,
+        "count": 9
+      },
+      "H": {
+        "sum": 1,
+        "count": 55
+      },
+      "M": {
+        "sum": 16,
+        "count": 19
+      },
+      "S": {
+        "sum": 0,
+        "count": 51
+      },
+      "U": {
+        "sum": 0,
+        "count": 22
+      },
+      "W": {
+        "sum": 0,
+        "count": 36
+      },
+      "a": {
+        "sum": 59,
+        "count": 103
+      },
+      "m": {
+        "sum": 34,
+        "count": 41
+      },
+      "q": {
+        "sum": 59,
+        "count": 81
+      }
+    },
+    "puntos_intermedia": {
+      "a": 17,
+      "q": 7,
+      "A": 6,
+      "U": 3,
+      "H": 1,
+      "S": 1,
+      "F": 1
+    }
+  },
+  "riesgo_sectores": [
+    {
+      "zona": 1,
+      "sector": "Mallorquín – Bocas de Ceniza",
+      "ha": 347.6,
+      "riesgo_medio": 0.383,
+      "amenaza_media": 0.401,
+      "vulnerabilidad_media": 0.366,
+      "ha_bajo": 74.7,
+      "ha_medio": 98.9,
+      "ha_alto": 94.8,
+      "ha_muy_alto": 79.2,
+      "amenaza_pres": 0.776,
+      "amenaza_ero": 0.138,
+      "amenaza_seco": 0.29
+    },
+    {
+      "zona": 2,
+      "sector": "Puerto Colombia – Balboa – Puerto Velero",
+      "ha": 91.35,
+      "riesgo_medio": 0.418,
+      "amenaza_media": 0.248,
+      "vulnerabilidad_media": 0.589,
+      "ha_bajo": 12.9,
+      "ha_medio": 20.8,
+      "ha_alto": 27.3,
+      "ha_muy_alto": 30.3,
+      "amenaza_pres": 0.165,
+      "amenaza_ero": 0.138,
+      "amenaza_seco": 0.441
+    },
+    {
+      "zona": 3,
+      "sector": "Tubará – Juan de Acosta",
+      "ha": 45.36,
+      "riesgo_medio": 0.436,
+      "amenaza_media": 0.232,
+      "vulnerabilidad_media": 0.641,
+      "ha_bajo": 4.5,
+      "ha_medio": 9.1,
+      "ha_alto": 12.8,
+      "ha_muy_alto": 19.0,
+      "amenaza_pres": 0.111,
+      "amenaza_ero": 0.0,
+      "amenaza_seco": 0.584
+    },
+    {
+      "zona": 4,
+      "sector": "Totumo – Astilleros – Galerazamba",
+      "ha": 290.5,
+      "riesgo_medio": 0.331,
+      "amenaza_media": 0.151,
+      "vulnerabilidad_media": 0.512,
+      "ha_bajo": 101.4,
+      "ha_medio": 64.8,
+      "ha_alto": 59.0,
+      "ha_muy_alto": 65.3,
+      "amenaza_pres": 0.19,
+      "amenaza_ero": 0.0,
+      "amenaza_seco": 0.263
+    }
+  ],
+  "riesgo_umbrales": [
+    0.266,
+    0.386,
+    0.477
+  ],
+  "seco_sectores": [
+    {
+      "zona": 1,
+      "sector": "Mallorquín – Bocas de Ceniza",
+      "ha_referencia": 347.6,
+      "ha_seco_005": 167.6,
+      "ha_seco_010": 106.1,
+      "anomalia_mediana": -0.046
+    },
+    {
+      "zona": 2,
+      "sector": "Puerto Colombia – Balboa – Puerto Velero",
+      "ha_referencia": 91.35,
+      "ha_seco_005": 77.7,
+      "ha_seco_010": 47.4,
+      "anomalia_mediana": -0.102
+    },
+    {
+      "zona": 3,
+      "sector": "Tubará – Juan de Acosta",
+      "ha_referencia": 45.36,
+      "ha_seco_005": 42.0,
+      "ha_seco_010": 36.7,
+      "anomalia_mediana": -0.151
+    },
+    {
+      "zona": 4,
+      "sector": "Totumo – Astilleros – Galerazamba",
+      "ha_referencia": 290.5,
+      "ha_seco_005": 131.8,
+      "ha_seco_010": 71.8,
+      "anomalia_mediana": -0.044
+    }
+  ]
+}

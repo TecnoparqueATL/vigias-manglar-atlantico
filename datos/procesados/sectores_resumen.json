@@ -1,0 +1,102 @@
+[
+  {
+    "zona": 1,
+    "sector": "Mallorquín – Bocas de Ceniza",
+    "referencia_ha": 347.6,
+    "segura_ha": 261.7,
+    "media_ha": 85.9,
+    "intermedia_ha": 168.3,
+    "alta_coincide_ha": 226.5,
+    "probable_coincide_ha": 265.3,
+    "probable_coincide2_ha": 210.6,
+    "perdida_ha": 36.4,
+    "ganancia_ha": 1.5,
+    "altura_mediana_m": 11.4,
+    "altura_p90_m": 18.6,
+    "bbox_wgs84": [
+      -74.936456,
+      10.999768,
+      -74.815642,
+      11.07633
+    ],
+    "centro_wgs84": {
+      "lon": -74.876041,
+      "lat": 11.038055
+    }
+  },
+  {
+    "zona": 2,
+    "sector": "Puerto Colombia – Balboa – Puerto Velero",
+    "referencia_ha": 91.4,
+    "segura_ha": 59.7,
+    "media_ha": 31.6,
+    "intermedia_ha": 105.8,
+    "alta_coincide_ha": 46.0,
+    "probable_coincide_ha": 58.2,
+    "probable_coincide2_ha": 40.9,
+    "perdida_ha": 0.0,
+    "ganancia_ha": 0.0,
+    "altura_mediana_m": 11.1,
+    "altura_p90_m": 16.0,
+    "bbox_wgs84": [
+      -75.065177,
+      10.883332,
+      -74.94217,
+      11.007233
+    ],
+    "centro_wgs84": {
+      "lon": -75.003661,
+      "lat": 10.945289
+    }
+  },
+  {
+    "zona": 3,
+    "sector": "Tubará – Juan de Acosta",
+    "referencia_ha": 45.4,
+    "segura_ha": 26.9,
+    "media_ha": 18.5,
+    "intermedia_ha": 102.3,
+    "alta_coincide_ha": 20.9,
+    "probable_coincide_ha": 29.4,
+    "probable_coincide2_ha": 20.9,
+    "perdida_ha": 0.2,
+    "ganancia_ha": 0.4,
+    "altura_mediana_m": 11.0,
+    "altura_p90_m": 15.0,
+    "bbox_wgs84": [
+      -75.153733,
+      10.833409,
+      -75.05599,
+      10.900482
+    ],
+    "centro_wgs84": {
+      "lon": -75.104856,
+      "lat": 10.866949
+    }
+  },
+  {
+    "zona": 4,
+    "sector": "Totumo – Astilleros – Galerazamba",
+    "referencia_ha": 290.5,
+    "segura_ha": 116.4,
+    "media_ha": 174.1,
+    "intermedia_ha": 451.8,
+    "alta_coincide_ha": 78.0,
+    "probable_coincide_ha": 133.4,
+    "probable_coincide2_ha": 61.0,
+    "perdida_ha": 0.0,
+    "ganancia_ha": 0.0,
+    "altura_mediana_m": 9.8,
+    "altura_p90_m": 16.3,
+    "bbox_wgs84": [
+      -75.27264,
+      10.668413,
+      -75.149226,
+      10.843422
+    ],
+    "centro_wgs84": {
+      "lon": -75.210915,
+      "lat": 10.755924
+    }
+  }
+]
