@@ -1,24 +1,14 @@
-// /hackaton  ->  Landing principal de Vigia Manglar (Server Component)
+// /hackaton  ->  Landing principal de Vigía Manglar (Server Component)
 import fs from 'fs';
 import path from 'path';
 import Link from 'next/link';
-import {
-  ArrowRight,
-  Building2,
-  Camera,
-  Database,
-  ExternalLink,
-  Layers,
-  Map as MapIcon,
-  MapPin,
-  ShieldCheck,
-  Sprout,
-  Users,
-  WifiOff,
-} from 'lucide-react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import DatosAbiertosPublicos from '@/components/DatosAbiertosPublicos';
 import LandingMetricasYMapa from '@/components/LandingMetricasYMapa';
 import type { SectorResumen } from '@/lib/types';
+
+const DISPLAY = 'font-[family-name:var(--font-display)]';
+const MONO = 'font-[family-name:var(--font-mono)]';
 
 function readJsonSafe<T>(relPath: string, fallback: T): T {
   try {
@@ -81,277 +71,372 @@ const MUNICIPIOS_MANGLAR_2025: MunicipioManglar[] = [
   },
 ];
 
+const PASOS = [
+  {
+    n: '01',
+    titulo: 'Toma la foto',
+    texto:
+      'Abre la cámara desde el celular y fotografía lo que ves: una tala, un relleno, basura, una quema o un animal herido. La foto queda con la hora y el lugar donde la tomaste.',
+    img: '/hackaton/images/landing/paso-foto.jpg',
+    alt: 'Manos sosteniendo un celular para fotografiar raíces de mangle rojo en la orilla de una ciénaga',
+  },
+  {
+    n: '02',
+    titulo: 'Marca el lugar',
+    texto:
+      'El GPS ubica el reporte y lo cruza con los polígonos de conservación de la C.R.A. Así sabemos en qué sector está y qué prioridad tiene, antes de que llegue a un inspector.',
+    img: '/hackaton/images/landing/paso-mapa.jpg',
+    alt: 'Vista aérea de canales de marea y lagunas rodeados de manglar en el Caribe colombiano',
+  },
+  {
+    n: '03',
+    titulo: 'Envía el reporte',
+    texto:
+      'Sin internet, guardamos tu reporte y lo enviamos cuando vuelva la señal. La C.R.A. lo recibe en su panel con un código para citarlo en un expediente.',
+    img: '/hackaton/images/landing/paso-comunidad.jpg',
+    alt: 'Estudiantes y una docente caminan por una pasarela de madera entre manglares',
+  },
+];
+
+function Eyebrow({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--acento)]">
+      {children}
+    </p>
+  );
+}
+
 export default function LandingPage() {
   const sectores = readJsonSafe<SectorResumen[]>('sectores_resumen.json', []);
 
-  const kpis = [
-    { label: 'Sectores oficiales', value: `${sectores.length || 4}` },
-    { label: 'Manglar probable', value: '774,8 ha' },
-    { label: 'Carbono azul', value: '125 000 tC' },
-    { label: 'Polígonos C.R.A.', value: '9 689' },
-  ];
-
-  const pasos = [
-    {
-      icon: Camera,
-      titulo: '1. Captura en terreno sin internet',
-      texto:
-        'Toma evidencia fotográfica y captura coordenadas GNSS de alta precisión incluso en zonas sin cobertura celular.',
-    },
-    {
-      icon: ShieldCheck,
-      titulo: '2. Validación espacial e IA',
-      texto:
-        'Cruce automático contra los 9.689 polígonos de prioridades de la C.R.A., telemetría Open-Meteo y filtro anti-sabotaje DeepSeek Vision.',
-    },
-    {
-      icon: Database,
-      titulo: '3. Expediente y datos abiertos',
-      texto:
-        'Alertas en vivo para inspectores de la C.R.A. y descarga directa en GeoJSON y CSV estándar de datos.gov.co.',
-    },
+  const cifras = [
+    { valor: '774,8', unidad: 'ha', etiqueta: 'de manglar probable en el Atlántico' },
+    { valor: String(sectores.length || 4), unidad: '', etiqueta: 'sectores bajo monitoreo satelital' },
+    { valor: '3 341', unidad: '', etiqueta: 'polígonos de prioridad sobre el manglar' },
+    { valor: '125 000', unidad: 'tC', etiqueta: 'de carbono azul almacenado' },
   ];
 
   const totalLitoral = MUNICIPIOS_MANGLAR_2025.reduce((acc, m) => acc + m.habitantes, 0);
-  const totalCosterosSinDistrito = MUNICIPIOS_MANGLAR_2025.slice(1).reduce(
-    (acc, m) => acc + m.habitantes,
-    0
-  );
 
   return (
-    <div className="space-y-8">
-      {/* Hero Landing */}
-      <section className="relative overflow-hidden rounded-[16px] border border-[var(--borde)]">
+    <div className="space-y-24 pb-8">
+      {/* Portada */}
+      <section className="relative overflow-hidden rounded-[12px] bg-[var(--mangle-negro)]">
         <img
-          src="/hackaton/images/hero-manglar.jpg"
-          alt="Manglar del departamento del Atlántico"
-          className="w-full h-72 sm:h-96 object-cover"
+          src="/hackaton/images/landing/hero-manglar.jpg"
+          alt="Raíces de mangle rojo sobre agua quieta al amanecer en la costa Caribe del Atlántico"
+          width={2400}
+          height={1350}
+          fetchPriority="high"
+          className="absolute inset-0 h-full w-full object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[var(--mangle-negro)]/90 via-[var(--mangle-negro)]/45 to-transparent flex flex-col justify-end p-6 sm:p-10">
-          <div className="flex items-center gap-2 mb-2">
-            <Sprout className="w-5 h-5 text-[var(--cienaga)]" strokeWidth={2} />
-            <span className="cuerpo-chico text-[var(--mangle-blanco)]/85 uppercase tracking-widest font-bold">
-              Ciencia ciudadana · Corporación Autónoma Regional del Atlántico
-            </span>
-          </div>
-          <h1 className="titulo-hero text-[var(--mangle-blanco)] leading-tight max-w-2xl">
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(90deg, rgba(16,41,58,0.88) 0%, rgba(16,41,58,0.62) 42%, rgba(16,41,58,0.08) 100%)',
+          }}
+        />
+
+        <div className="relative flex min-h-[560px] flex-col justify-center px-6 py-16 sm:px-12 lg:min-h-[640px] lg:px-16">
+          <p className="text-[13px] font-bold uppercase tracking-[0.16em] text-[var(--cienaga)]">
+            Ciencia ciudadana · Atlántico
+          </p>
+          <h1
+            className={`${DISPLAY} mt-5 max-w-2xl text-[40px] font-bold leading-[1.04] tracking-tight text-[var(--mangle-blanco)] sm:text-[56px] lg:text-[68px]`}
+          >
             Lo que ves en el manglar, cuéntalo aquí
           </h1>
-          <p className="text-[var(--mangle-blanco)]/85 text-sm sm:text-base max-w-2xl mt-3">
-            Plataforma offline-first para monitorear y proteger en tiempo real los manglares del
-            Atlántico. Funciona con o sin señal para pescadores, comunidades, colegios PRAE y
-            turistas.
+          <p className="mt-6 max-w-xl text-[18px] leading-[28px] text-[var(--mangle-blanco)]/85">
+            Toma la foto, marca el lugar y envía el reporte. Si no hay señal, lo guardamos y lo
+            enviamos cuando vuelva. La Corporación Autónoma Regional del Atlántico lo recibe y lo
+            revisa.
           </p>
 
-          <div className="flex flex-wrap items-center gap-3 mt-6">
+          <div className="mt-9 flex flex-wrap items-center gap-x-8 gap-y-4">
             <Link
               href="/reporte"
-              className="inline-flex items-center gap-2 bg-[var(--acento)] text-[var(--sobre-acento)] font-bold text-sm px-5 py-3 rounded-[10px] min-h-[48px]"
+              className="inline-flex min-h-[52px] items-center gap-2 rounded-[12px] bg-[var(--cienaga)] px-7 text-[16px] font-bold text-[var(--mangle-negro)] transition hover:brightness-110"
             >
-              <MapPin className="w-4 h-4" strokeWidth={2} />
               Hacer un reporte
-              <ArrowRight className="w-4 h-4" strokeWidth={2} />
+              <ArrowRight className="h-5 w-5" strokeWidth={2} />
             </Link>
             <Link
               href="/mapa"
-              className="inline-flex items-center gap-2 bg-white/15 hover:bg-white/25 text-[var(--mangle-blanco)] font-semibold text-sm px-5 py-3 rounded-[10px] min-h-[48px] border border-white/25 backdrop-blur-sm"
+              className="inline-flex items-center gap-1.5 text-[16px] font-bold text-[var(--mangle-blanco)] underline decoration-white/40 underline-offset-[6px] transition hover:decoration-[var(--cienaga)]"
             >
-              <MapIcon className="w-4 h-4" strokeWidth={2} />
-              Explorar mapa en vivo
-            </Link>
-            <Link
-              href="/cra"
-              className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 text-[var(--mangle-blanco)] font-semibold text-sm px-5 py-3 rounded-[10px] min-h-[48px] border border-white/20 backdrop-blur-sm"
-            >
-              <Database className="w-4 h-4" strokeWidth={2} />
-              Panel C.R.A.
+              Ver el mapa del manglar
+              <ArrowUpRight className="h-4 w-4" strokeWidth={2} />
             </Link>
           </div>
         </div>
       </section>
 
-      {/* KPIs oficiales */}
-      <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {kpis.map((item) => (
-          <div
-            key={item.label}
-            className="bg-[var(--superficie)] border border-[var(--borde)] rounded-[12px] p-4 text-center"
-          >
-            <div className="titulo-2 text-[var(--acento)]">{item.value}</div>
-            <div className="cuerpo-chico text-[var(--tinta-suave)] mt-1">{item.label}</div>
-          </div>
-        ))}
-      </section>
-
-      {/* Como funciona */}
-      <section className="space-y-4">
-        <div className="border-l-4 border-[var(--acento)] pl-4 flex items-center gap-2">
-          <WifiOff className="w-5 h-5 text-[var(--acento)]" strokeWidth={2} />
-          <h2 className="titulo-1 text-[var(--tinta)]">Cómo protegemos el manglar en tiempo real</h2>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {pasos.map(({ icon: Icon, titulo, texto }) => (
+      {/* Cifras */}
+      <section aria-label="Cifras del manglar del Atlántico">
+        <dl className="grid grid-cols-2 border-y border-[var(--borde)] lg:grid-cols-4">
+          {cifras.map((c, i) => (
             <div
-              key={titulo}
-              className="bg-[var(--superficie)] border border-[var(--borde)] rounded-[14px] p-5 space-y-2"
+              key={c.etiqueta}
+              className={`px-2 py-8 sm:px-6 ${
+                i > 0 ? 'lg:border-l lg:border-[var(--borde)]' : ''
+              } ${i % 2 === 1 ? 'border-l border-[var(--borde)] lg:border-l' : ''} ${
+                i > 1 ? 'border-t border-[var(--borde)] lg:border-t-0' : ''
+              }`}
             >
-              <div className="w-10 h-10 rounded-[10px] bg-[var(--cienaga)]/15 text-[var(--cienaga)] flex items-center justify-center">
-                <Icon className="w-5 h-5" strokeWidth={2} />
-              </div>
-              <h3 className="font-bold text-base text-[var(--tinta)]">{titulo}</h3>
-              <p className="cuerpo-chico text-[var(--tinta-suave)] leading-relaxed">{texto}</p>
+              <dd
+                className={`${DISPLAY} text-[36px] font-bold leading-none tracking-tight text-[var(--tinta)] sm:text-[44px]`}
+              >
+                {c.valor}
+                {c.unidad && (
+                  <span className="ml-1.5 text-[18px] font-normal text-[var(--tinta-suave)]">
+                    {c.unidad}
+                  </span>
+                )}
+              </dd>
+              <dt className="mt-3 max-w-[220px] text-[15px] leading-[22px] text-[var(--tinta-suave)]">
+                {c.etiqueta}
+              </dt>
             </div>
           ))}
+        </dl>
+      </section>
+
+      {/* Cómo funciona */}
+      <section className="space-y-16">
+        <div className="max-w-2xl space-y-3">
+          <Eyebrow>Cómo funciona</Eyebrow>
+          <h2
+            className={`${DISPLAY} text-[30px] font-bold leading-[1.1] tracking-tight text-[var(--tinta)] sm:text-[40px]`}
+          >
+            Tres pasos, desde el sendero
+          </h2>
+          <p className="text-[17px] leading-[26px] text-[var(--tinta-suave)]">
+            Pescadores, colegios y turistas reportan igual. También se puede enviar un mensaje de
+            texto desde un celular básico.
+          </p>
+        </div>
+
+        <div className="space-y-20">
+          {PASOS.map((p, i) => (
+            <article
+              key={p.n}
+              className="grid items-center gap-8 md:grid-cols-2 md:gap-14"
+            >
+              <div className={i % 2 === 1 ? 'md:order-2' : ''}>
+                <img
+                  src={p.img}
+                  alt={p.alt}
+                  width={1600}
+                  height={1200}
+                  loading="lazy"
+                  className="aspect-[4/3] w-full rounded-[6px] object-cover"
+                />
+              </div>
+              <div className={`space-y-4 ${i % 2 === 1 ? 'md:order-1' : ''}`}>
+                <span className={`${MONO} text-[14px] font-semibold text-[var(--acento)]`}>
+                  {p.n}
+                </span>
+                <h3
+                  className={`${DISPLAY} text-[28px] font-bold leading-tight tracking-tight text-[var(--tinta)] sm:text-[34px]`}
+                >
+                  {p.titulo}
+                </h3>
+                <p className="max-w-md text-[17px] leading-[27px] text-[var(--tinta-suave)]">
+                  {p.texto}
+                </p>
+              </div>
+            </article>
+          ))}
+        </div>
+
+        <div>
+          <Link
+            href="/reporte"
+            className="inline-flex min-h-[48px] items-center gap-2 rounded-[12px] bg-[var(--acento)] px-6 text-[16px] font-bold text-[var(--sobre-acento)] transition hover:brightness-110"
+          >
+            Empezar un reporte
+            <ArrowRight className="h-5 w-5" strokeWidth={2} />
+          </Link>
         </div>
       </section>
 
-      {/* Sectores monitoreados */}
+      {/* Sectores */}
       {sectores.length > 0 && (
-        <section className="space-y-4">
-          <div className="border-l-4 border-[var(--cienaga)] pl-4 flex items-center justify-between flex-wrap gap-2">
-            <div className="flex items-center gap-2">
-              <Layers className="w-5 h-5 text-[var(--cienaga)]" strokeWidth={2} />
-              <h2 className="titulo-1 text-[var(--tinta)]">Sectores monitoreados del Atlántico</h2>
-            </div>
+        <section className="grid gap-10 lg:grid-cols-[1fr_1.6fr] lg:gap-16">
+          <div className="space-y-4 lg:sticky lg:top-28 lg:self-start">
+            <Eyebrow>Territorio</Eyebrow>
+            <h2
+              className={`${DISPLAY} text-[30px] font-bold leading-[1.1] tracking-tight text-[var(--tinta)] sm:text-[40px]`}
+            >
+              Cuatro sectores del litoral atlanticense
+            </h2>
+            <p className="max-w-sm text-[17px] leading-[26px] text-[var(--tinta-suave)]">
+              Del Río Magdalena a la Ciénaga del Totumo, la C.R.A. sigue el manglar con imágenes
+              Sentinel-2 desde 2015.
+            </p>
             <Link
               href="/mapa"
-              className="inline-flex items-center gap-1.5 text-sm font-bold text-[var(--acento)] hover:underline"
+              className="inline-flex items-center gap-1.5 text-[16px] font-bold text-[var(--acento)] underline underline-offset-[6px]"
             >
-              Ver en el mapa
-              <ArrowRight className="w-4 h-4" strokeWidth={2} />
+              Ver los sectores en el mapa
+              <ArrowUpRight className="h-4 w-4" strokeWidth={2} />
             </Link>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+
+          <ol className="border-t border-[var(--borde)]">
             {sectores.map((s) => (
-              <div
+              <li
                 key={s.zona}
-                className="bg-[var(--superficie)] border border-[var(--borde)] rounded-[12px] p-4 flex flex-col justify-between gap-2"
+                className="grid grid-cols-[auto_1fr] items-baseline gap-x-5 gap-y-1 border-b border-[var(--borde)] py-6 sm:grid-cols-[auto_1fr_auto]"
               >
-                <div>
-                  <span className="cuerpo-chico uppercase tracking-wider text-[var(--cienaga)] font-bold">
-                    Sector {s.zona}
-                  </span>
-                  <h3 className="font-bold text-sm text-[var(--tinta)] mt-1">{s.sector}</h3>
-                </div>
-                <div className="pt-2 border-t border-[var(--borde)] flex items-center justify-between cuerpo-chico text-[var(--tinta-suave)]">
-                  <span>{s.referencia_ha} ha</span>
-                  <span>Dosel {s.altura_mediana_m} m</span>
-                </div>
-              </div>
+                <span className={`${MONO} text-[14px] font-semibold text-[var(--acento)]`}>
+                  S{s.zona}
+                </span>
+                <h3
+                  className={`${DISPLAY} text-[20px] font-semibold leading-snug text-[var(--tinta)]`}
+                >
+                  {s.sector}
+                </h3>
+                <p
+                  className={`${MONO} col-start-2 text-[13px] text-[var(--tinta-suave)] sm:col-start-3 sm:text-right`}
+                >
+                  {s.referencia_ha.toLocaleString('es-CO')} ha · dosel {s.altura_mediana_m} m
+                </p>
+              </li>
             ))}
-          </div>
+          </ol>
         </section>
       )}
 
-      {/* Comunidades y poblacion cercana a los manglares (2025) */}
-      <section className="space-y-4">
-        <div className="border-l-4 border-[var(--acento)] pl-4 flex items-center justify-between flex-wrap gap-2">
-          <div>
-            <div className="flex items-center gap-2">
-              <Users className="w-5 h-5 text-[var(--acento)]" strokeWidth={2} />
-              <h2 className="titulo-1 text-[var(--tinta)]">
-                Población cercana a los manglares (2025)
-              </h2>
-            </div>
-            <p className="cuerpo-chico text-[var(--tinta-suave)] mt-1">
-              Comunidades del litoral atlanticense beneficiadas directamente por la protección y
-              restauración de los ecosistemas de manglar.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <a
-              href="https://telencuestas.com/censos-de-poblacion/colombia/2025/atlantico"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-[8px] border border-[var(--borde)] bg-[var(--superficie)] text-[var(--tinta)] hover:border-[var(--acento)]"
+      {/* Comunidades */}
+      <section className="space-y-10">
+        <div className="grid gap-6 lg:grid-cols-[1fr_1.6fr] lg:gap-16">
+          <div className="space-y-4">
+            <Eyebrow>Comunidades</Eyebrow>
+            <h2
+              className={`${DISPLAY} text-[30px] font-bold leading-[1.1] tracking-tight text-[var(--tinta)] sm:text-[40px]`}
             >
-              <span>Censo DANE / Telencuestas 2025</span>
-              <ExternalLink className="w-3.5 h-3.5" strokeWidth={2} />
-            </a>
-            <a
-              href="https://www.atlantico.gov.co/index.php/anuarios-estadisticos/28365-anuario-estadistico-2025"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-[8px] border border-[var(--borde)] bg-[var(--superficie)] text-[var(--tinta)] hover:border-[var(--acento)]"
-            >
-              <span>Anuario Estadístico 2025</span>
-              <ExternalLink className="w-3.5 h-3.5" strokeWidth={2} />
-            </a>
+              Quiénes viven junto al manglar
+            </h2>
           </div>
-        </div>
-
-        {/* Resumen demográfico */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="bg-[var(--superficie)] border border-[var(--borde)] rounded-[12px] p-4">
-            <span className="cuerpo-chico text-[var(--tinta-suave)] uppercase tracking-wider font-bold">
-              Departamento del Atlántico (2025)
-            </span>
-            <div className="titulo-2 text-[var(--tinta)] font-mono mt-1">2.865.034 hab.</div>
-            <p className="cuerpo-chico text-[var(--tinta-suave)] mt-1">
-              1.463.665 mujeres · 1.401.369 hombres
+          <div className="space-y-4 text-[17px] leading-[26px] text-[var(--tinta-suave)]">
+            <p>
+              En los cinco municipios con litoral y manglar viven{' '}
+              <strong className="text-[var(--tinta)]">
+                {totalLitoral.toLocaleString('es-CO')} personas
+              </strong>
+              , el 48,7 % de las 2.865.034 que tiene el departamento en 2025. Son pescadores,
+              vecinos de los corregimientos y familias que dependen de la ciénaga.
             </p>
-          </div>
-
-          <div className="bg-[var(--superficie)] border border-[var(--borde)] rounded-[12px] p-4">
-            <span className="cuerpo-chico text-[var(--cienaga)] uppercase tracking-wider font-bold">
-              Municipios con litoral y manglar
-            </span>
-            <div className="titulo-2 text-[var(--acento)] font-mono mt-1">
-              {totalLitoral.toLocaleString('es-CO')} hab.
-            </div>
-            <p className="cuerpo-chico text-[var(--tinta-suave)] mt-1">
-              48,7% de la población departamental en zona de influencia costera
-            </p>
-          </div>
-
-          <div className="bg-[var(--superficie)] border border-[var(--borde)] rounded-[12px] p-4">
-            <span className="cuerpo-chico text-[var(--tinta-suave)] uppercase tracking-wider font-bold">
-              Subregión Costera + Pto. Colombia
-            </span>
-            <div className="titulo-2 text-[var(--tinta)] font-mono mt-1">
-              {totalCosterosSinDistrito.toLocaleString('es-CO')} hab.
-            </div>
-            <p className="cuerpo-chico text-[var(--tinta-suave)] mt-1">
-              Pescadores, corregimientos y comunidades ribereñas (4 municipios)
+            <p className="text-[15px] leading-[22px]">
+              Fuentes:{' '}
+              <a
+                href="https://telencuestas.com/censos-de-poblacion/colombia/2025/atlantico"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-[var(--acento)] underline underline-offset-4"
+              >
+                Censo DANE / Telencuestas 2025
+              </a>{' '}
+              y{' '}
+              <a
+                href="https://www.atlantico.gov.co/index.php/anuarios-estadisticos/28365-anuario-estadistico-2025"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-[var(--acento)] underline underline-offset-4"
+              >
+                Anuario Estadístico 2025
+              </a>
+              .
             </p>
           </div>
         </div>
 
-        {/* Tarjetas por municipio cercano */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
-          {MUNICIPIOS_MANGLAR_2025.map((m) => (
-            <div
-              key={m.municipio}
-              className="bg-[var(--superficie)] border border-[var(--borde)] rounded-[12px] p-4 flex flex-col justify-between gap-3"
-            >
-              <div>
-                <div className="flex items-center gap-1.5 text-[var(--cienaga)]">
-                  <Building2 className="w-4 h-4 shrink-0" strokeWidth={2} />
-                  <span className="text-[11px] font-bold uppercase tracking-wider">
-                    {m.subregion}
-                  </span>
-                </div>
-                <h3 className="font-bold text-base text-[var(--tinta)] mt-1">{m.municipio}</h3>
-                <p className="text-xs text-[var(--tinta-suave)] mt-1">{m.zonaManglar}</p>
-              </div>
-              <div className="pt-2.5 border-t border-[var(--borde)] space-y-1">
-                <div className="font-mono font-bold text-lg text-[var(--acento)]">
-                  {m.habitantes.toLocaleString('es-CO')}
-                </div>
-                <div className="text-[11px] text-[var(--tinta-suave)] font-mono">
-                  {m.mujeres.toLocaleString('es-CO')} M · {m.hombres.toLocaleString('es-CO')} H
-                </div>
-              </div>
-            </div>
-          ))}
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] border-collapse text-left">
+            <thead>
+              <tr className="border-y border-[var(--borde)] text-[13px] font-bold uppercase tracking-[0.1em] text-[var(--tinta-suave)]">
+                <th className="py-3 pr-4 font-bold">Municipio</th>
+                <th className="py-3 pr-4 font-bold">Sector de manglar</th>
+                <th className="py-3 pr-4 text-right font-bold">Habitantes</th>
+                <th className="py-3 text-right font-bold">Mujeres / Hombres</th>
+              </tr>
+            </thead>
+            <tbody>
+              {MUNICIPIOS_MANGLAR_2025.map((m) => (
+                <tr key={m.municipio} className="border-b border-[var(--borde)]">
+                  <td className="py-4 pr-4">
+                    <div className="text-[16px] font-bold text-[var(--tinta)]">{m.municipio}</div>
+                    <div className="text-[14px] text-[var(--tinta-suave)]">{m.subregion}</div>
+                  </td>
+                  <td className="py-4 pr-4 text-[15px] text-[var(--tinta-suave)]">
+                    {m.zonaManglar}
+                  </td>
+                  <td
+                    className={`${MONO} py-4 pr-4 text-right text-[15px] font-semibold text-[var(--tinta)]`}
+                  >
+                    {m.habitantes.toLocaleString('es-CO')}
+                  </td>
+                  <td
+                    className={`${MONO} py-4 text-right text-[13px] text-[var(--tinta-suave)]`}
+                  >
+                    {m.mujeres.toLocaleString('es-CO')} / {m.hombres.toLocaleString('es-CO')}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </section>
 
-      {/* Métricas en vivo + Mapa de calor */}
+      {/* Métricas en vivo + mapa de calor */}
       <LandingMetricasYMapa />
 
-      {/* Datos Abiertos publicos */}
+      {/* Datos abiertos */}
       <DatosAbiertosPublicos />
+
+      {/* Cierre */}
+      <section className="relative overflow-hidden rounded-[12px] bg-[var(--mangle-negro)] px-6 py-16 sm:px-12 lg:px-16">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 1200 120"
+          preserveAspectRatio="none"
+          className="absolute inset-x-0 bottom-0 h-24 w-full opacity-60"
+        >
+          <path
+            d="M0 70 Q 75 40 150 70 T 300 70 T 450 70 T 600 70 T 750 70 T 900 70 T 1050 70 T 1200 70"
+            fill="none"
+            stroke="var(--cienaga)"
+            strokeWidth="2"
+          />
+          <path
+            d="M0 95 Q 75 65 150 95 T 300 95 T 450 95 T 600 95 T 750 95 T 900 95 T 1050 95 T 1200 95"
+            fill="none"
+            stroke="var(--cienaga)"
+            strokeOpacity="0.45"
+            strokeWidth="2"
+          />
+        </svg>
+        <div className="relative max-w-2xl space-y-5">
+          <h2
+            className={`${DISPLAY} text-[30px] font-bold leading-[1.1] tracking-tight text-[var(--mangle-blanco)] sm:text-[42px]`}
+          >
+            Si ves algo en el manglar, repórtalo hoy
+          </h2>
+          <p className="text-[17px] leading-[26px] text-[var(--mangle-blanco)]/80">
+            Un reporte con foto y ubicación le sirve a la C.R.A. para llegar más rápido. No
+            necesitas cuenta ni conexión en el momento.
+          </p>
+          <Link
+            href="/reporte"
+            className="inline-flex min-h-[52px] items-center gap-2 rounded-[12px] bg-[var(--cienaga)] px-7 text-[16px] font-bold text-[var(--mangle-negro)] transition hover:brightness-110"
+          >
+            Hacer un reporte
+            <ArrowRight className="h-5 w-5" strokeWidth={2} />
+          </Link>
+        </div>
+      </section>
     </div>
   );
 }

@@ -11,7 +11,7 @@ import type { ReglasCRA, SectorResumen } from '@/lib/types';
 /* Metadata                                                             */
 /* ------------------------------------------------------------------ */
 export const metadata: Metadata = {
-  title: 'Mi Manglar — Ciencia ciudadana · Atlántico',
+  title: 'Vigía Manglar — Ciencia ciudadana · Atlántico',
   description:
     'Lo que ves en el manglar, cuéntalo aquí. Reportes ciudadanos georreferenciados con o sin internet para la C.R.A. Atlántico.',
   manifest: '/hackaton/manifest.webmanifest',

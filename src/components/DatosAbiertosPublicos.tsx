@@ -48,7 +48,7 @@ export default function DatosAbiertosPublicos() {
         <div className="border-l-4 border-[var(--acento)] pl-4">
           <div className="flex items-center gap-2">
             <Database className="w-5 h-5 text-[var(--acento)]" strokeWidth={2} />
-            <h2 className="titulo-1 text-[var(--tinta)]">Datos Abiertos · Mi Manglar</h2>
+            <h2 className="titulo-1 text-[var(--tinta)]">Datos Abiertos · Vigía Manglar</h2>
           </div>
           <p className="cuerpo-chico text-[var(--tinta-suave)] mt-1">
             Descarga libre y anonimizada de reportes ciudadanos y capas geoespaciales bajo estándar

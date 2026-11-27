@@ -442,7 +442,7 @@ export default function TableroCRA({
                 Acceso Institucional C.R.A.
               </h2>
               <p className="text-xs text-slate-500">
-                Corporación Autónoma Regional del Atlántico · Sistema Mi Manglar
+                Corporación Autónoma Regional del Atlántico · Sistema Vigía Manglar
               </p>
             </div>
           </div>

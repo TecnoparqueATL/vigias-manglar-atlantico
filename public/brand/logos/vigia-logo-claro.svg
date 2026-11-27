@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 128" role="img" aria-label="Mi Manglar">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 128" role="img" aria-label="Vigía Manglar">
   
     <path d="M64 6C38.6 6 18 26.6 18 52c0 29.5 46 70 46 70s46-40.5 46-70C110 26.6 89.4 6 64 6Z" fill="#3CCBBE"></path>
   <circle cx="64" cy="50" r="31" fill="#10293A"></circle>
@@ -14,6 +14,6 @@
   </g>
   <path d="M44 73.5q5-3 10 0t10 0 10 0 10 0" fill="none" stroke="#EEF6F3" stroke-width="2.4" stroke-linecap="round"></path>
 
-  <text x="138" y="76" class="w" font-size="50" letter-spacing="-1.2" fill="#10293A"><tspan font-weight="700">Mi</tspan><tspan font-weight="400" fill="#1F9E93" dx="12">Manglar</tspan></text>
+  <text x="138" y="76" class="w" font-size="50" letter-spacing="-1.2" fill="#10293A"><tspan font-weight="700">Vigía</tspan><tspan font-weight="400" fill="#1F9E93" dx="12">Manglar</tspan></text>
   <text x="140" y="104" class="t" font-size="13.5" letter-spacing="2.6" fill="#10293A" opacity=".72">CIENCIA CIUDADANA · ATLÁNTICO</text>
 </svg>

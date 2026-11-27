@@ -11,7 +11,7 @@ export async function GET() {
     const reportes = await listReportes({ limit: 1000 });
     return NextResponse.json({
       ok: true,
-      servicio: 'Mi Manglar Atlántico — Next.js Fullstack API',
+      servicio: 'Vigía Manglar Atlántico — Next.js Fullstack API',
       base_path: '/hackaton',
       db_mode: getDbMode(),
       reportes_totales: reportes.length,
