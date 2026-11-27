@@ -13,12 +13,13 @@ export async function POST(request: NextRequest) {
       | number
       | string
       | null;
+    const ajusteManual = Boolean(body.ajuste_manual ?? false);
 
     if (lat == null || lon == null) {
       return NextResponse.json({ ok: false, error: 'Se requieren lat y lon numéricos' }, { status: 400 });
     }
 
-    const resultado = validarUbicacion(lat as number | string, lon as number | string, accuracy);
+    const resultado = validarUbicacion(lat as number | string, lon as number | string, accuracy, ajusteManual);
     return NextResponse.json({ ok: true, ...resultado });
   } catch (err) {
     return NextResponse.json({ ok: false, error: (err as Error).message }, { status: 400 });

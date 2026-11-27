@@ -80,3 +80,12 @@ Se cargó en el servidor el dataset oficial extraído del KMZ institucional:
  }
  \\\
 - Si el reporte ciudadano cae en un polígono con prioridad \Alto\ o acción \Preservación\ / \Restauración\, elevar automáticamente la severidad del expediente C.R.A. a \critica\.
+
+---
+
+## Actualización Backend — Capa Prioridades C.R.A. (9.689 polígonos), GPS Exacto y SSE
+- `src/lib/geoespacial.ts`: Integrado `datos/cra/prioridades_conservacion_manglar.geojson` (9.689 polígonos con soporte de huecos e índice bbox). `POST /hackaton/api/geo/validar` ahora devuelve `prioridad_cra`, `accion_conservacion`, `unidad_hidrografica`, `escenario_cra`, `accion_regional_cra`, `requiere_severidad_critica`, `ajuste_manual` e `interseca_por_incertidumbre_gps`, además de distancia exacta punto-a-segmento (< 1 m).
+- `src/app/api/reportes/route.ts`: Elevación automática a `severidad: "critica"` y `prioridad: "ALTA"` cuando el reporte cae en prioridad C.R.A. `Alto` o acción `Preservación` / `Restauración`.
+- `src/app/api/capas/[capa]/route.ts`: Agregada ruta `/hackaton/api/capas/prioridades`.
+- `src/app/api/eventos/route.ts`: Endurecido SSE con limpieza garantizada vía `request.signal` (`abort`) para desconexiones móviles en manglar.
+- Compilado (`npm run build`), desplegado en PM2 `hackaton` y verificado en vivo en `https://gemini50.com/hackaton/api/geo/validar`.

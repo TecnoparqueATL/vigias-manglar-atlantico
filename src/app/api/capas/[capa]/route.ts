@@ -8,6 +8,7 @@ export const dynamic = 'force-dynamic';
 
 const CAPAS_MAP: Record<string, string> = {
   manglar: 'manglar_probable_2025.geojson',
+  prioridades: 'prioridades_conservacion_manglar.geojson',
   cambios: 'cambios_confirmados.geojson',
   riesgo: 'parches_riesgo.geojson',
   seco: 'parches_seco_2026.geojson',

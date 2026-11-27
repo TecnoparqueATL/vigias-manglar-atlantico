@@ -85,11 +85,17 @@ async function procesarUnReporte(item: Record<string, unknown>) {
   const fotoRaw = item.foto_base64_o_path ?? item.foto_base64 ?? item.foto ?? item.foto_url ?? null;
   const foto = fotoRaw != null ? String(fotoRaw) : null;
   const fotoHash = foto ? crypto.createHash('sha256').update(foto).digest('hex') : null;
-  const severidad = String(item.severidad || 'normal').toLowerCase();
+  let severidad = String(item.severidad || 'normal').toLowerCase();
+  const ajusteManual = Boolean(ubi.ajuste_manual ?? item.ajuste_manual ?? false);
 
-  const geo = validarUbicacion(lat, lon, precision);
+  const geo = validarUbicacion(lat, lon, precision, ajusteManual);
   const cercanos = await countNearbyReports(lat, lon, 48, 500);
   const clima = await corroborarConClima(geo.sector_id || geo.sector_cercano_id, categoria);
+
+  // Directriz C.R.A.: si cae en polígono Prioridad "Alto" o acción "Preservación"/"Restauración", elevar a severidad crítica
+  if (geo.requiere_severidad_critica) {
+    severidad = 'critica';
+  }
 
   let prioridad: string = geo.prioridad;
   if ((cercanos >= 2 || severidad === 'critica') && prioridad !== 'FUERA_DE_ZONA') {
