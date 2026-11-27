@@ -93,7 +93,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* Contenedor Principal con espacio inferior en móvil para la barra de navegación */}
-      <main id="main-workspace" className="flex-1 max-w-7xl mx-auto w-full px-3 sm:px-4 py-4 sm:py-6 space-y-6 pb-24 md:pb-8">
+      <main id="main-workspace" className="flex-1 max-w-7xl mx-auto w-full min-w-0 px-3 sm:px-4 py-4 sm:py-6 space-y-6 pb-24 md:pb-8">
         {children}
       </main>
 

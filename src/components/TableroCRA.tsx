@@ -879,7 +879,7 @@ export default function TableroCRA({
                       key={rep.local_id}
                       className="p-4 hover:bg-slate-50/80 transition flex flex-col md:flex-row md:items-center justify-between gap-4"
                     >
-                      <div className="flex items-start gap-3 flex-1">
+                      <div className="flex items-start gap-3 flex-1 min-w-0">
                         <div className="w-20 h-20 rounded-xl bg-slate-900 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center relative">
                           {rep.video_data_url && rep.video_data_url !== 'false' ? (
                             <video
@@ -909,7 +909,7 @@ export default function TableroCRA({
                           )}
                         </div>
 
-                        <div className="space-y-1 flex-1">
+                        <div className="space-y-1 flex-1 min-w-0 break-words">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-mono text-xs font-bold text-slate-900">
                               {codExp}
