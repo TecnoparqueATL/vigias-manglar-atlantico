@@ -11,6 +11,7 @@ import {
   Trees,
 } from 'lucide-react';
 import IndicadorConexion from './IndicadorConexion';
+import InstallPWAButton from './InstallPWAButton';
 import { useApp } from '@/lib/AppContext';
 
 const RUTAS = [
@@ -65,6 +66,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
           {/* Navegación Desktop y Estado de Red */}
           <div className="flex items-center gap-2 sm:gap-3">
+            <InstallPWAButton />
             <IndicadorConexion pendingCount={pendingCount} onSync={sincronizarPendientes} />
 
             <nav className="hidden md:flex items-center gap-1 bg-white/5 p-1 rounded-xl border border-white/10" role="tablist">
