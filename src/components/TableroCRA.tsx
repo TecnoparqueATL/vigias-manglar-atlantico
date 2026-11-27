@@ -45,6 +45,7 @@ import { actualizarEstadoReporteLocal } from '@/lib/indexeddb';
 import { getSensoresSimulados } from '@/lib/sensores';
 import type { ReglasCRA, ReporteCiudadano, SectorResumen, SensorIoT } from '@/lib/types';
 import ExportadorDatos from './ExportadorDatos';
+import { IconCE, IconO2, IconPh, IconSal, IconTDS, IconTemp } from './SensorIcons';
 
 const MapaManglar = dynamic(() => import('./MapaManglar'), {
   ssr: false,
@@ -1235,65 +1236,76 @@ export default function TableroCRA({
                     </span>
                   </div>
 
-                  {/* Parámetros Fisicoquímicos */}
-                  <div className="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-100 text-xs">
-                    <div>
-                      <span className="text-[10px] uppercase font-bold text-slate-400 block">
-                        Salinidad
-                      </span>
-                      <strong
-                        className={`text-sm font-black ${
-                          s.salinidad_ppt > 40
-                            ? 'text-red-700'
-                            : s.salinidad_ppt > 35
-                            ? 'text-amber-700'
-                            : 'text-slate-900'
-                        }`}
-                      >
-                        {s.salinidad_ppt} ppt
-                      </strong>
+                  {/* Parámetros Fisicoquímicos con iconos oficiales */}
+                  <div className="grid grid-cols-2 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-100 text-xs">
+                    <div className="flex items-center gap-2">
+                      <IconTemp className="w-6 h-6 shrink-0" />
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Temp. Agua</span>
+                        <strong className="text-sm font-black text-slate-900">{s.temperatura_agua_c} °C</strong>
+                      </div>
                     </div>
 
-                    <div>
-                      <span className="text-[10px] uppercase font-bold text-slate-400 block">
-                        Temp. Agua
-                      </span>
-                      <strong className="text-sm font-black text-slate-900">
-                        {s.temperatura_agua_c} °C
-                      </strong>
+                    <div className="flex items-center gap-2">
+                      <IconO2 className="w-6 h-6 shrink-0" />
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Oxígeno O₂</span>
+                        <strong
+                          className={`text-sm font-black font-mono ${
+                            s.oxigeno_disuelto_mg_l < 2.5
+                              ? 'text-red-700'
+                              : s.oxigeno_disuelto_mg_l < 4.0
+                              ? 'text-amber-700'
+                              : 'text-emerald-700'
+                          }`}
+                        >
+                          {s.oxigeno_disuelto_mg_l} mg/L
+                        </strong>
+                      </div>
                     </div>
 
-                    <div>
-                      <span className="text-[10px] uppercase font-bold text-slate-400 block">
-                        pH Agua
-                      </span>
-                      <strong className="text-sm font-black text-slate-900">{s.ph}</strong>
+                    <div className="flex items-center gap-2">
+                      <IconPh className="w-6 h-6 shrink-0" />
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-slate-400 block">pH Agua</span>
+                        <strong className="text-sm font-black text-slate-900">{s.ph}</strong>
+                      </div>
                     </div>
 
-                    <div>
-                      <span className="text-[10px] uppercase font-bold text-slate-400 block">
-                        Conductividad
-                      </span>
-                      <strong className="text-sm font-black text-slate-900">
-                        {s.conductividad_ms_cm} mS/cm
-                      </strong>
+                    <div className="flex items-center gap-2">
+                      <IconCE className="w-6 h-6 shrink-0" />
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Conduct. CE</span>
+                        <strong className="text-sm font-black text-slate-900">{s.conductividad_ms_cm} mS/cm</strong>
+                      </div>
                     </div>
 
-                    <div className="col-span-2 pt-1 border-t border-slate-200/70 flex items-center justify-between">
-                      <span className="text-[10px] uppercase font-bold text-slate-500">
-                        Oxígeno Disuelto (O₂)
-                      </span>
-                      <strong
-                        className={`text-sm font-black font-mono ${
-                          s.oxigeno_disuelto_mg_l < 2.5
-                            ? 'text-red-700'
-                            : s.oxigeno_disuelto_mg_l < 4.0
-                            ? 'text-amber-700'
-                            : 'text-emerald-700'
-                        }`}
-                      >
-                        {s.oxigeno_disuelto_mg_l} mg/L
-                      </strong>
+                    <div className="flex items-center gap-2">
+                      <IconSal className="w-6 h-6 shrink-0" />
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Salinidad</span>
+                        <strong
+                          className={`text-sm font-black ${
+                            s.salinidad_ppt > 40
+                              ? 'text-red-700'
+                              : s.salinidad_ppt > 35
+                              ? 'text-amber-700'
+                              : 'text-slate-900'
+                          }`}
+                        >
+                          {s.salinidad_ppt} ppt
+                        </strong>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <IconTDS className="w-6 h-6 shrink-0" />
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-slate-400 block">TDS</span>
+                        <strong className="text-sm font-black text-slate-900 font-mono">
+                          {(s.solidos_totales_disueltos_ppm ?? 0).toLocaleString('es-CO')} ppm
+                        </strong>
+                      </div>
                     </div>
                   </div>
 

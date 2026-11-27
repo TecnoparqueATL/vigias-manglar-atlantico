@@ -69,10 +69,36 @@ const CATEGORIAS_RAPIDAS = [
   { id: 'Relleno o escombros', label: 'Relleno o escombros', keywords: ['relleno', 'escombro', 'escombros', 'cemento', 'tierra', 'volqueta', 'invasion', 'rellenando'] },
   { id: 'Contaminación hídrica / vertimiento', label: 'Contaminación de agua', keywords: ['petroleo', 'aceite', 'gasolina', 'combustible', 'quimico', 'quimicos', 'vertimiento', 'espuma', 'agua sucia', 'olor'] },
   { id: 'Basura / Residuos sólidos', label: 'Basura / Residuos', keywords: ['basura', 'plastico', 'botellas', 'bolsas', 'desechos', 'residuos', 'botadero', 'tiradero'] },
-  { id: 'Quema / Conato de incendio', label: 'Quema o incendio', keywords: ['quema', 'fuego', 'humo', 'ceniza', 'incendio', 'quemaron', 'llamas'] },
+  { id: 'Quema o incendio', label: 'Quema o incendio', keywords: ['quema', 'fuego', 'humo', 'ceniza', 'incendio', 'quemaron', 'llamas'] },
   { id: 'Taponamiento de caño', label: 'Caño taponado', keywords: ['taponado', 'bloqueado', 'trancado', 'sedimento', 'cano', 'canal', 'canalete', 'seco'] },
   { id: 'Avistamiento positivo / recuperación', label: 'Avistamiento positivo', keywords: ['positivo', 'recuperacion', 'plantulas', 'nido', 'floracion', 'aves migratorias', 'sano', 'reforestacion'] },
+  { id: 'Otro hallazgo ambiental', label: 'Otro', keywords: ['otro', 'diferente', 'anomalia', 'hallazgo', 'reporte'] },
 ];
+
+function normalizarCategoriaUI(raw: string): string {
+  const norm = raw
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+  const exact = CATEGORIAS_RAPIDAS.find(
+    (c) =>
+      c.id.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') === norm ||
+      c.label.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') === norm
+  );
+  if (exact) return exact.id;
+  if (norm.includes('quema') || norm.includes('incendio')) return 'Quema o incendio';
+  if (norm.includes('tala')) return 'Tala de mangle';
+  if (norm.includes('mortandad') || norm.includes('pez') || norm.includes('peces') || norm.includes('fauna'))
+    return 'Mortandad de fauna / peces';
+  if (norm.includes('relleno') || norm.includes('escombro')) return 'Relleno o escombros';
+  if (norm.includes('contamin') || norm.includes('vertimiento') || norm.includes('agua'))
+    return 'Contaminación hídrica / vertimiento';
+  if (norm.includes('basura') || norm.includes('residuo')) return 'Basura / Residuos sólidos';
+  if (norm.includes('taponamiento') || norm.includes('cano')) return 'Taponamiento de caño';
+  if (norm.includes('positivo') || norm.includes('recuperacion')) return 'Avistamiento positivo / recuperación';
+  return 'Otro hallazgo ambiental';
+}
 
 function extraerCategoriaDeTexto(texto: string): string | null {
   const t = texto.toLowerCase();
@@ -322,8 +348,9 @@ export default function FormularioReporte({
       if (res.ok) {
         const data = await res.json();
         if (data.ok && data.categoria) {
-          setTipo(data.categoria);
-          setTipoAutoDetectado(data.categoria);
+          const catMatch = normalizarCategoriaUI(String(data.categoria));
+          setTipo(catMatch);
+          setTipoAutoDetectado(catMatch);
           setExplicacionIA(data.resumen_ia || null);
           setModeloUsadoIA(data.modelo || 'DeepSeek AI');
           if (data.prioridad && evalEsp) {
