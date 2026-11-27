@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import type { Metadata, Viewport } from 'next';
+import 'leaflet/dist/leaflet.css';
 import './globals.css';
 import { AppProvider } from '@/lib/AppContext';
 import AppShell from '@/components/AppShell';
@@ -58,11 +59,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link
           href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&family=Sora:wght@400;600;700&display=swap"
           rel="stylesheet"
-        />
-        <link
-          rel="stylesheet"
-          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-          crossOrigin=""
         />
       </head>
       <body className="min-h-screen flex flex-col bg-[var(--fondo)] text-[var(--tinta)]">
