@@ -37,6 +37,7 @@ import { extraerMetadatosExif } from '@/lib/exif';
 import { evaluarUbicacionOffline, formatCoordBrand } from '@/lib/geo';
 import { actualizarEstadoReporteLocal, guardarReporteLocal } from '@/lib/indexeddb';
 import { PUNTOS_REFERENCIA_PESQUEROS, PuntoReferenciaPesquero } from '@/lib/pescadores';
+import { optimizarImagen, optimizarVideo } from '@/lib/mediaOptimizer';
 import type { EvaluacionEspacial, ReporteCiudadano, SectorResumen } from '@/lib/types';
 
 const MapaManglar = dynamic(() => import('./MapaManglar'), {
@@ -482,8 +483,14 @@ export default function FormularioReporte({
           }
         }
 
-        const compressed = await compressImage(f, 1280, 0.78);
-        nuevas.push(compressed);
+        const opt = await optimizarImagen(f, { maxDimension: 1080, calidad: 0.72, objetivoKB: 220 });
+        nuevas.push(opt.dataUrl);
+        if (opt.ahorroPct >= 20) {
+          onNotify(
+            `Foto optimizada (${opt.formato}): ${opt.pesoOriginalKB} KB -> ${opt.pesoOptimizadoKB} KB (-${opt.ahorroPct}%)`,
+            'ok'
+          );
+        }
       }
       setFotos((prev) => [...prev, ...nuevas]);
       onNotify(`Se agregaron ${nuevas.length} foto(s). Total: ${fotos.length + nuevas.length}/5`, 'ok');
@@ -502,46 +509,35 @@ export default function FormularioReporte({
     });
   };
 
-  // Manejo de Video (máximo 10 segundos)
-  const handleVideo = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Manejo de Video (máximo 10 segundos, con compresión automática en cliente)
+  const handleVideo = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setErrorVideo(null);
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Crear elemento de video temporal para verificar la duración
-    const videoElement = document.createElement('video');
-    videoElement.preload = 'metadata';
-    const objectUrl = URL.createObjectURL(file);
-
-    videoElement.onloadedmetadata = () => {
-      URL.revokeObjectURL(objectUrl);
-      const duracion = videoElement.duration;
-      setVideoDuracion(Math.round(duracion));
-
-      // Validación estricta: Máximo 10 segundos (tolerancia hasta 10.5s)
-      if (duracion > 10.5) {
-        setErrorVideo(
-          `El video dura ${Math.round(duracion)} segundos. La C.R.A. requiere videos cortos de máximo 10 segundos para optimizar el ancho de banda en campo.`
+    onNotify('Optimizando video para carga rápida...', 'ok');
+    try {
+      const opt = await optimizarVideo(file, {
+        maxDuracionSeg: 10.5,
+        maxAncho: 640,
+        bitrateBps: 650_000,
+      });
+      setVideoDuracion(opt.duracion);
+      setVideoDataUrl(opt.dataUrl);
+      if (opt.optimizado && opt.ahorroPct > 0) {
+        onNotify(
+          `Video (${opt.duracion}s) optimizado: ${opt.pesoOriginalKB} KB -> ${opt.pesoOptimizadoKB} KB (-${opt.ahorroPct}%)`,
+          'ok'
         );
-        setVideoDataUrl(null);
-        onNotify('Video rechazado: supera el límite de 10 segundos.', 'warn');
-        return;
+      } else {
+        onNotify(`Video de ${opt.duracion}s aceptado (${opt.pesoOptimizadoKB} KB).`, 'ok');
       }
-
-      // Convertir a DataURL para almacenamiento offline en IndexedDB
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        setVideoDataUrl(String(ev.target?.result));
-        onNotify(`Video de ${Math.round(duracion)}s aceptado correctamente.`, 'ok');
-      };
-      reader.readAsDataURL(file);
-    };
-
-    videoElement.onerror = () => {
-      setErrorVideo('No fue posible leer el archivo de video.');
-    };
-
-    videoElement.src = objectUrl;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'No fue posible procesar el video.';
+      setErrorVideo(msg);
+      setVideoDataUrl(null);
+      onNotify(msg, 'warn');
+    }
   };
 
   const eliminarVideo = () => {

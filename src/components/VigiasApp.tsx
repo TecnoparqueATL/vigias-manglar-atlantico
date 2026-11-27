@@ -204,20 +204,20 @@ export default function VigiasApp({
 
   return (
     <>
-      {/* Header Institucional Unificado con Manual de Marca Vigía Manglar */}
+      {/* Header Institucional Unificado con Manual de Marca Mi Manglar */}
       <header className="bg-[var(--mangle-negro)] border-b-2 border-[var(--cienaga)] text-[var(--mangle-blanco)] sticky top-0 z-40 shadow-md">
         <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2 sm:py-3 flex items-center justify-between gap-2">
           {/* Logo y Marca Oficial */}
           <div className="flex items-center gap-2.5 sm:gap-3">
             <img
               src="/hackaton/brand/logos/vigia-simbolo.svg"
-              alt="Símbolo Vigía Manglar"
+              alt="Símbolo Mi Manglar"
               className="h-8 w-8 sm:h-9 sm:w-9 flex-shrink-0"
             />
             <div className="leading-tight">
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <span className="font-heading font-black tracking-tight text-base sm:text-lg text-white">
-                  Vigía Manglar
+                  Mi Manglar
                 </span>
                 <span className="hidden sm:inline-block text-[10px] bg-[var(--acento)]/20 text-[var(--cienaga)] px-2 py-0.5 rounded-full font-mono font-semibold border border-[var(--acento)]/30">
                   C.R.A. · 2026
@@ -568,7 +568,7 @@ export default function VigiasApp({
                   <span>Red Telemétrica de Sensores IoT</span>
                 </h2>
                 <p className="cuerpo-chico text-[var(--tinta-suave)] text-xs sm:text-sm">
-                  Monitoreo continuo de calidad del agua: salinidad, temperatura, pH, conductividad y sólidos disueltos.
+                  Monitoreo continuo de calidad del agua: salinidad, temperatura, pH, conductividad, sólidos disueltos y oxígeno disuelto (OD).
                 </p>
               </div>
 
@@ -741,6 +741,16 @@ export default function VigiasApp({
                           <span className="text-[10px] font-normal text-slate-500">mS/cm</span>
                         </div>
                       </div>
+
+                      <div className="bg-slate-50 p-2 rounded-xl border border-slate-100 col-span-2">
+                        <span className="text-[10px] text-slate-500 uppercase tracking-wider block font-medium">
+                          Oxígeno Disuelto (OD)
+                        </span>
+                        <div className="font-bold text-slate-900 text-sm">
+                          {s.oxigeno_disuelto_mg_l}{' '}
+                          <span className="text-[10px] font-normal text-slate-500">mg/L</span>
+                        </div>
+                      </div>
                     </div>
 
                     {/* Sólidos Totales Disueltos (TDS) */}
@@ -855,7 +865,7 @@ export default function VigiasApp({
         <div className="max-w-7xl mx-auto px-4 py-6 flex items-center justify-between flex-wrap gap-4">
           <img
             src="/hackaton/brand/logos/vigia-logo-oscuro.svg"
-            alt="Vigía Manglar"
+            alt="Mi Manglar"
             className="h-8 sm:h-9 w-auto"
           />
           <span className="cuerpo-chico text-xs">

@@ -302,6 +302,10 @@ export default function MapaManglar({
               <span style="font-size:10px;color:#666;display:block;text-transform:uppercase">Conductividad</span>
               <strong style="font-size:13px;color:#10293a">${s.conductividad_ms_cm} <small style="font-size:10px;font-weight:normal">mS/cm</small></strong>
             </div>
+            <div>
+              <span style="font-size:10px;color:#666;display:block;text-transform:uppercase">Oxígeno Disuelto</span>
+              <strong style="font-size:13px;color:#10293a">${s.oxigeno_disuelto_mg_l} <small style="font-size:10px;font-weight:normal">mg/L</small></strong>
+            </div>
           </div>
 
           <div style="background:#eef6f3;padding:6px 8px;border-radius:6px;font-size:11px;color:#164e3f;margin-bottom:6px">

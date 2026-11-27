@@ -1,6 +1,6 @@
 {
-  "name": "Vigía Manglar — Ciencia ciudadana · Atlántico",
-  "short_name": "Vigía Manglar",
+  "name": "Mi Manglar — Ciencia ciudadana · Atlántico",
+  "short_name": "Mi Manglar",
   "description": "Lo que ves en el manglar, cuéntalo aquí. Reportes ciudadanos offline-first para el Atlántico.",
   "start_url": "/hackaton",
   "display": "standalone",

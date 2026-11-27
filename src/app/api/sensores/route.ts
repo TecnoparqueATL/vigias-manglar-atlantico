@@ -15,7 +15,8 @@ export async function GET() {
       'temperatura_agua_c',
       'ph',
       'conductividad_ms_cm',
-      'solidos_totales_disueltos_ppm'
+      'solidos_totales_disueltos_ppm',
+      'oxigeno_disuelto_mg_l'
     ],
     timestamp: new Date().toISOString(),
     sensores,

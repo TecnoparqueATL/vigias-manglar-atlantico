@@ -137,7 +137,7 @@ export default function TableroCRA({
   const [busquedaTexto, setBusquedaTexto] = useState('');
   const [actualizandoEstadoId, setActualizandoEstadoId] = useState<string | null>(null);
   const [paginaActual, setPaginaActual] = useState(1);
-  const POR_PAGINA = 10;
+  const [porPagina, setPorPagina] = useState<number>(5);
 
   // Red de Sensores IoT
   const [sensores, setSensores] = useState<SensorIoT[]>(() => getSensoresSimulados());
@@ -350,16 +350,16 @@ export default function TableroCRA({
     return true;
   });
 
-  const totalPaginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
+  const totalPaginas = Math.max(1, Math.ceil(filtrados.length / porPagina));
   const paginaSegura = Math.min(paginaActual, totalPaginas);
   const paginados = filtrados.slice(
-    (paginaSegura - 1) * POR_PAGINA,
-    paginaSegura * POR_PAGINA
+    (paginaSegura - 1) * porPagina,
+    paginaSegura * porPagina
   );
 
   useEffect(() => {
     setPaginaActual(1);
-  }, [filtroSector, filtroPrioridad, filtroEstado, busquedaTexto]);
+  }, [filtroSector, filtroPrioridad, filtroEstado, busquedaTexto, porPagina]);
 
   const pendientes = reportes.filter((r) => r.sync_status === 'pendiente' || r.estado_cra === 'recibido').length;
   const prioridadAlta = reportes.filter((r) => r.prioridad === 'ALTA').length;
@@ -403,7 +403,7 @@ export default function TableroCRA({
                 Acceso Institucional C.R.A.
               </h2>
               <p className="text-xs text-slate-500">
-                Corporación Autónoma Regional del Atlántico · Sistema Vigía Manglar
+                Corporación Autónoma Regional del Atlántico · Sistema Mi Manglar
               </p>
             </div>
           </div>
@@ -972,14 +972,29 @@ export default function TableroCRA({
                   );
                 })}
 
-                {totalPaginas > 1 && (
+                {filtrados.length > 0 && (
                   <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between flex-wrap gap-3">
-                    <span className="text-xs text-slate-600">
-                      Mostrando{' '}
-                      <b>{(paginaSegura - 1) * POR_PAGINA + 1}</b>–
-                      <b>{Math.min(paginaSegura * POR_PAGINA, filtrados.length)}</b> de{' '}
-                      <b>{filtrados.length}</b> reportes
-                    </span>
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <span className="text-xs text-slate-600">
+                        Mostrando{' '}
+                        <b>{(paginaSegura - 1) * porPagina + 1}</b>–
+                        <b>{Math.min(paginaSegura * porPagina, filtrados.length)}</b> de{' '}
+                        <b>{filtrados.length}</b> reportes (Página <b>{paginaSegura}</b> de{' '}
+                        <b>{totalPaginas}</b>)
+                      </span>
+                      <label className="inline-flex items-center gap-1.5 text-xs text-slate-600">
+                        <span>Ver:</span>
+                        <select
+                          value={porPagina}
+                          onChange={(e) => setPorPagina(Number(e.target.value))}
+                          className="bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold text-slate-700"
+                        >
+                          <option value={5}>5</option>
+                          <option value={10}>10</option>
+                          <option value={20}>20</option>
+                        </select>
+                      </label>
+                    </div>
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <button
                         type="button"

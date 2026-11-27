@@ -209,15 +209,31 @@ async function procesarUnReporte(item: Record<string, unknown>) {
 export async function GET(request: NextRequest) {
   try {
     const sp = request.nextUrl.searchParams;
-    const reportes = await listReportes({
+    const allReportes = await listReportes({
       sector: sp.get('sector'),
       estado: sp.get('estado'),
       categoria: sp.get('categoria'),
       desde: sp.get('desde'),
       hasta: sp.get('hasta'),
-      limit: sp.get('limit'),
+      limit: sp.get('page') ? 1000 : sp.get('limit'),
     });
-    return NextResponse.json({ ok: true, total: reportes.length, reportes });
+    const pageParam = sp.get('page');
+    if (pageParam) {
+      const limitNum = Math.max(1, Math.min(100, Number(sp.get('limit') || 10)));
+      const total = allReportes.length;
+      const totalPaginas = Math.max(1, Math.ceil(total / limitNum));
+      const pageNum = Math.max(1, Math.min(totalPaginas, Number(pageParam) || 1));
+      const slice = allReportes.slice((pageNum - 1) * limitNum, pageNum * limitNum);
+      return NextResponse.json({
+        ok: true,
+        total,
+        page: pageNum,
+        limit: limitNum,
+        total_paginas: totalPaginas,
+        reportes: slice,
+      });
+    }
+    return NextResponse.json({ ok: true, total: allReportes.length, reportes: allReportes });
   } catch (err) {
     return NextResponse.json({ ok: false, error: (err as Error).message }, { status: 500 });
   }

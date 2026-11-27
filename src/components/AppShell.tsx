@@ -45,13 +45,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <Link href="/" className="flex items-center gap-2 sm:gap-3 group shrink-0">
             <img
               src="/hackaton/brand/logos/vigia-simbolo.svg"
-              alt="Vigía Manglar"
+              alt="Mi Manglar"
               className="h-8 w-8 sm:h-9 sm:w-9 transition group-hover:scale-105"
             />
             <div className="leading-tight">
               <div className="flex items-center gap-1.5">
                 <span className="font-heading font-black tracking-tight text-base sm:text-lg text-white">
-                  Vigía Manglar
+                  Mi Manglar
                 </span>
                 <span className="text-[10px] bg-[var(--acento)]/25 text-[var(--cienaga)] px-2 py-0.5 rounded-full font-mono font-bold border border-[var(--acento)]/30 hidden xs:inline-block">
                   C.R.A.
@@ -156,7 +156,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <div className="max-w-7xl mx-auto px-4 py-6 flex items-center justify-between flex-wrap gap-4">
           <img
             src="/hackaton/brand/logos/vigia-logo-oscuro.svg"
-            alt="Vigía Manglar"
+            alt="Mi Manglar"
             className="h-8 sm:h-9 w-auto"
           />
           <span className="cuerpo-chico text-xs">
