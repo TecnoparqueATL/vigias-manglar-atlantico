@@ -342,6 +342,9 @@ export default function TableroCRA({
   const avgTempAgua = (
     sensores.reduce((acc, s) => acc + s.temperatura_agua_c, 0) / (sensores.length || 1)
   ).toFixed(1);
+  const avgOxigeno = (
+    sensores.reduce((acc, s) => acc + (s.oxigeno_disuelto_mg_l ?? 0), 0) / (sensores.length || 1)
+  ).toFixed(2);
 
   if (authCargando) {
     return (
@@ -900,7 +903,7 @@ export default function TableroCRA({
       {tabActivo === 'sensores' && (
         <div className="space-y-6 animate-fadeIn">
           {/* Métricas Hidrológicas en Vivo */}
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
             <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
               <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
                 Estaciones Activas
@@ -941,7 +944,7 @@ export default function TableroCRA({
               <span className="text-[11px] text-slate-400">Hipersalinidad / Estrés térmico</span>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs col-span-2 lg:col-span-1">
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
               <span className="text-[10px] font-bold text-cyan-700 uppercase tracking-wider block">
                 Salinidad Media
               </span>
@@ -949,6 +952,24 @@ export default function TableroCRA({
                 {avgSalinidad} ppt
               </strong>
               <span className="text-[11px] text-slate-400">Agua: {avgTempAgua} °C</span>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+              <span className="text-[10px] font-bold text-teal-700 uppercase tracking-wider block">
+                Oxígeno Disuelto
+              </span>
+              <strong
+                className={`text-2xl font-black mt-1 block ${
+                  Number(avgOxigeno) < 2.5
+                    ? 'text-red-700'
+                    : Number(avgOxigeno) < 4.0
+                    ? 'text-amber-700'
+                    : 'text-teal-800'
+                }`}
+              >
+                {avgOxigeno} mg/L
+              </strong>
+              <span className="text-[11px] text-slate-400">Promedio red IoT</span>
             </div>
           </div>
 
@@ -1078,6 +1099,23 @@ export default function TableroCRA({
                       </span>
                       <strong className="text-sm font-black text-slate-900">
                         {s.conductividad_ms_cm} mS/cm
+                      </strong>
+                    </div>
+
+                    <div className="col-span-2 pt-1 border-t border-slate-200/70 flex items-center justify-between">
+                      <span className="text-[10px] uppercase font-bold text-slate-500">
+                        Oxígeno Disuelto (O₂)
+                      </span>
+                      <strong
+                        className={`text-sm font-black font-mono ${
+                          s.oxigeno_disuelto_mg_l < 2.5
+                            ? 'text-red-700'
+                            : s.oxigeno_disuelto_mg_l < 4.0
+                            ? 'text-amber-700'
+                            : 'text-emerald-700'
+                        }`}
+                      >
+                        {s.oxigeno_disuelto_mg_l} mg/L
                       </strong>
                     </div>
                   </div>
