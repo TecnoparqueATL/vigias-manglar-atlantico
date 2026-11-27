@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f3d2e" />
+  <meta name="description" content="Vigías del Manglar Atlántico — PWA Offline-First para monitoreo ciudadano y gestión C.R.A." />
+  <title>Vigías del Manglar — Atlántico C.R.A.</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="./icons/icon.svg" alt="Logo Manglar" class="brand-icon" />
+      <div>
+        <h1>Vigías del Manglar</h1>
+        <p class="subtitle">Atlántico · Ciencia Ciudadana &amp; C.R.A.</p>
+      </div>
+    </div>
+    <div class="status-group">
+      <span id="net-badge" class="badge badge-online">● En línea</span>
+      <button id="btn-sync" class="btn btn-sm btn-outline" title="Sincronizar reportes pendientes">
+        ↻ Sincronizar (<span id="pending-count">0</span>)
+      </button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="reportar" role="tab">📍 Reportar</button>
+    <button class="tab" data-tab="mapa" role="tab">🗺️ Mapa &amp; Clima</button>
+    <button class="tab" data-tab="cra" role="tab">🏛️ Panel C.R.A.</button>
+  </nav>
+
+  <main class="container">
+    <!-- VISTA 1: REPORTE CIUDADANO OFFLINE-FIRST -->
+    <section id="view-reportar" class="view active">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2>1. Ubicación GNSS y Cruce Espacial</h2>
+            <span id="gps-reliability" class="badge badge-neutral">Sin GPS</span>
+          </div>
+
+          <div class="gps-actions">
+            <button id="btn-gps" type="button" class="btn btn-primary">
+              🛰️ Capturar GPS Alta Precisión
+            </button>
+            <select id="demo-sector" class="select-sm" title="Simular punto en sector para pruebas o pitch">
+              <option value="">Simular sector (demo)...</option>
+            </select>
+          </div>
+
+          <div class="coords-box">
+            <div><small>Latitud</small><strong id="val-lat">—</strong></div>
+            <div><small>Longitud</small><strong id="val-lon">—</strong></div>
+            <div><small>Precisión</small><strong id="val-acc">—</strong></div>
+          </div>
+
+          <div id="spatial-result" class="spatial-box">
+            <p class="muted">Captura tu ubicación o arrastra el pin en el mapa para validar si estás dentro de los polígonos oficiales de la C.R.A.</p>
+          </div>
+
+          <div id="mini-map" class="mini-map"></div>
+          <p class="hint">Puedes arrastrar el pin azul para ajustar tu punto exacto si el dosel del manglar dispersa la señal.</p>
+        </div>
+
+        <form id="form-reporte" class="card">
+          <div class="card-header">
+            <h2>2. Evidencia y Reporte</h2>
+            <span class="badge badge-neutral">Offline-Ready</span>
+          </div>
+
+          <label class="field">
+            <span>Categoría de novedad *</span>
+            <select id="rep-tipo" required>
+              <option value="Tala de mangle">🪓 Tala de mangle</option>
+              <option value="Vertimiento o contaminación hídrica">🛢️ Vertimiento o contaminación hídrica</option>
+              <option value="Quema / Conato de incendio">🔥 Quema / Conato de incendio</option>
+              <option value="Taponamiento de caños o esteros">🚧 Taponamiento de caños o esteros</option>
+              <option value="Residuos sólidos / Basura">🗑️ Residuos sólidos / Basura</option>
+              <option value="Monitoreo positivo (fauna, floración, conteo de plántulas)">🌱 Monitoreo positivo (fauna, floración, plántulas)</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span>Perfil del vigía *</span>
+            <select id="rep-perfil" required>
+              <option value="Pescador / Comunidad local">Pescador / Comunidad local</option>
+              <option value="Colegio / Proyecto PRAE">Colegio / Proyecto PRAE</option>
+              <option value="Visitante / Turista">Visitante / Turista</option>
+              <option value="Vigía ambiental">Vigía ambiental</option>
+              <option value="Funcionario C.R.A.">Funcionario C.R.A.</option>
+            </select>
+          </label>
+
+          <div id="gamification-bar" class="gamification-bar">
+            <span>🏅 Reportes comunitarios: <strong id="community-count">0</strong></span>
+            <span id="medallas-box" class="medallas"></span>
+          </div>
+
+          <label class="field">
+            <span>Descripción breve *</span>
+            <textarea id="rep-desc" rows="3" required placeholder="Ej: Se observa relleno con escombros en el borde de la ciénaga..."></textarea>
+          </label>
+
+          <label class="field">
+            <span>Fotografía de evidencia (Filtro anti-sabotaje)</span>
+            <input id="rep-foto" type="file" accept="image/*" capture="environment" />
+          </label>
+
+          <div id="foto-preview-box" class="foto-preview hidden">
+            <img id="foto-preview-img" alt="Vista previa de evidencia" />
+            <div id="ia-filter-badge" class="ia-status"></div>
+          </div>
+
+          <button type="submit" class="btn btn-accent btn-block">
+            💾 Guardar Reporte (Offline / Enviar)
+          </button>
+          <div id="form-feedback" class="feedback hidden"></div>
+        </form>
+      </div>
+    </section>
+
+    <!-- VISTA 2: MAPA OFICIAL Y TELEMETRÍA -->
+    <section id="view-mapa" class="view">
+      <div class="card">
+        <div class="card-header wrap">
+          <div>
+            <h2>Mapa Satelital C.R.A. (2015–2026)</h2>
+            <p class="muted">4 sectores oficiales, 774.8 ha de manglar probable, parches en riesgo y cambios confirmados.</p>
+          </div>
+          <div id="sector-buttons" class="sector-pills"></div>
+        </div>
+
+        <div class="layer-toggles">
+          <label><input type="checkbox" id="lyr-manglar" checked /> <span class="dot dot-green"></span> Manglar probable 2025</label>
+          <label><input type="checkbox" id="lyr-riesgo" checked /> <span class="dot dot-red"></span> Parches en riesgo</label>
+          <label><input type="checkbox" id="lyr-seco" /> <span class="dot dot-amber"></span> Sequía 2026</label>
+          <label><input type="checkbox" id="lyr-cambios" checked /> <span class="dot dot-blue"></span> Cambios confirmados</label>
+        </div>
+
+        <div id="main-map" class="main-map"></div>
+      </div>
+
+      <div class="grid-3 mt-1">
+        <div class="card">
+          <h3>🌦️ Telemetría en Vivo (Open-Meteo)</h3>
+          <p id="telemetry-sector-name" class="muted">Selecciona un sector</p>
+          <div id="telemetry-cards" class="kpi-mini-grid">
+            <div class="kpi-mini"><small>Temp</small><strong id="tel-temp">—</strong></div>
+            <div class="kpi-mini"><small>Viento</small><strong id="tel-wind">—</strong></div>
+            <div class="kpi-mini"><small>Lluvia</small><strong id="tel-rain">—</strong></div>
+            <div class="kpi-mini"><small>Oleaje</small><strong id="tel-wave">—</strong></div>
+          </div>
+          <small id="tel-source" class="muted"></small>
+        </div>
+
+        <div class="card">
+          <h3>📊 Métricas del Sector</h3>
+          <div id="sector-stats" class="stats-list">
+            <p class="muted">Selecciona un sector en el mapa.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>🌊 Carbono Azul &amp; Plan de Manejo</h3>
+          <div id="carbon-stats" class="stats-list">
+            <p class="muted">Cargando indicadores C.R.A...</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 3: PANEL C.R.A. Y EXPORTACIÓN -->
+    <section id="view-cra" class="view">
+      <div class="kpi-grid">
+        <div class="card kpi"><small>Total Reportes</small><strong id="kpi-total">0</strong></div>
+        <div class="card kpi"><small>Pendientes Sync (Offline)</small><strong id="kpi-pending">0</strong></div>
+        <div class="card kpi"><small>Prioridad ALTA (Núcleo)</small><strong id="kpi-high">0</strong></div>
+        <div class="card kpi"><small>En Revisión / Aprobados</small><strong id="kpi-validated">0</strong></div>
+      </div>
+
+      <div class="card mt-1">
+        <div class="card-header wrap">
+          <div>
+            <h2>Expedientes Ciudadanos y Flujo C.R.A.</h2>
+            <p class="muted">Gestión de estados oficiales y exportación inmediata en formatos abiertos.</p>
+          </div>
+          <div class="export-actions">
+            <button id="btn-export-geojson" class="btn btn-primary btn-sm">⬇️ Exportar GeoJSON</button>
+            <button id="btn-export-csv" class="btn btn-outline btn-sm">⬇️ Exportar CSV</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Sector / Prioridad</th>
+                <th>Novedad y Vigía</th>
+                <th>GPS / Precisión</th>
+                <th>Filtro IA</th>
+                <th>Estado C.R.A.</th>
+              </tr>
+            </thead>
+            <tbody id="cra-tbody">
+              <tr><td colspan="6" class="muted center">Sin reportes registrados aún.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card mt-1">
+        <h3>📋 Lista de Chequeo Normativa (Resolución 1263 de 2018)</h3>
+        <div id="res1263-box" class="checklist-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

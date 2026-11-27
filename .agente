@@ -1,0 +1,64 @@
+================================================================================
+DIRECTRIZ PRINCIPAL Y DECISIÓN DE PROYECTO (ADR-003):
+La arquitectura oficial es NEXT.JS FULLSTACK (App Router + Route Handlers) + POSTGRESQL.
+Un único servicio unificado en el puerto 3100 (https://manglar.agroeve.com).
+- Frontend: Next.js + React + Tailwind CSS v4 + lucide-react (ESTRICTAMENTE SIN EMOJIS).
+- Backend: Route Handlers en src/app/api/... conectados a PostgreSQL (manglar_db).
+- Offline: Service Worker en public/sw.js + IndexedDB en cliente.
+Detalles técnicos y estructura completa en NOTAS/ARQUITECTURA_DECISION.md
+================================================================================
+
+================================================================================
+La solución oficial es una PWA (Progressive Web App Offline-First).
+No construir aplicaciones nativas. Todos los agentes deben integrar sus componentes
+en la Web App servida por Node.js (puerto 3100 / https://manglar.agroeve.com).
+Detalles técnicos completos en NOTAS/ARQUITECTURA_DECISION.md
+================================================================================
+
+# Contexto para Agentes — Hackatón Manglares (Atlántico)
+
+## 1. Entorno multi-agente
+- En este proyecto (~/manglar) trabajan **varios agentes de IA en paralelo** (múltiples instancias de Antigravity, Claude, Codex, etc.).
+- Cada agente tiene una tarea específica asignada por el usuario.
+- **Regla de convivencia:** Si ves archivos nuevos, cambios o ramas que no creaste tú, fueron generados por otro agente del equipo. **No los elimines ni los sobrescribas sin revisar**; respeta y coordina con el trabajo existente.
+
+## 2. Concepto preliminar de la hackatón
+- **Objetivo:** Monitoreo, vitalidad y crecimiento de los **manglares en el departamento del Atlántico**.
+- **Tarea principal inicial:** Investigar, probar y documentar **APIs funcionales** que entreguen datos reales del Atlántico, especialmente:
+  - **Clima y meteorología:** temperatura, precipitación, humedad, viento, radiación, etc.
+  - **Muestras y calidad del agua:** salinidad, pH, oxígeno disuelto, turbidez, temperatura del agua, nivel/marea, etc.
+  - **Otros datos ambientales/geoespaciales** relevantes para la salud y el crecimiento del ecosistema de manglar.
+
+## 3. APIs Verificadas y Documentadas (Ver NOTAS/gemini.md)
+- Open-Meteo Weather API: Clima en vivo y pronósticos de Mallorquín, Puerto Colombia y Bocas de Ceniza.
+- Open-Meteo Marine API: Oleaje, régimen de viento costero y dinámica marina del Atlántico.
+- Datos Abiertos Colombia (datos.gov.co): Referencia histórica y estaciones oficiales.
+- Detalle completo y coordenadas: Consulta el archivo NOTAS/gemini.md en la rama gemini/contexto-apis-atlantico.
+
+
+## 4. El Reto Oficial y los 6 Entregables (Manglathon Atlántico 2026)
+- Consulta `NOTAS/RETO_Y_ENTREGABLES.md` para las directrices exactas del jurado.
+- Requisitos clave: Funcional con o sin internet (Offline-first), responder las 3 preguntas del jurado, exportar en formato abierto (GeoJSON/CSV) y panel C.R.A.
+
+
+## 5. Decisiones de la Reunión con Mentores C.R.A. (Ver NOTAS/REUNION_MENTORES_Y_PRECISION_GPS.md)
+- Stack oficial confirmado: Web App Offline (PWA) con IndexedDB local y sincronización.
+- Datos en camino: KMZ con 4 polígonos del manglar del Atlántico.
+- Precisión GPS: enableHighAccuracy=true, radio de error (accuracy) y validación espacial Point-in-Polygon.
+- Validación con IA: Filtro anti-sabotaje de imágenes antes de generar expediente oficial.
+
+
+## 6. Filtro Anti-Sabotaje con IA (DeepSeek Vision)
+- Ver NOTAS/FILTRO_IA_VALIDACION.md para la arquitectura en 3 capas, prompt especializado y esquema de base de datos.
+
+## 7. Plan de Trabajo y Tareas Asignadas (Ver NOTAS/TAREAS_BACKEND_FRONTEND.md)
+- Frontend (F1 a F4): PWA offline, GPS alta precisión, formulario y panel C.R.A.
+- Backend (B1 a B4): Modelos PostgreSQL, APIs REST/SSE, Point-in-Polygon, Filtro IA DeepSeek y exportador GeoJSON/CSV.
+
+## 8. Especificación del Formulario Ciudadano (Ver NOTAS/ESPECIFICACION_FORMULARIO_REPORTE.md)
+- Campos exactos: Foto en vivo (capture=environment), GPS satelital con accuracy, 7 categorías, severidad, perfiles PRAE/turistas y radicado offline.
+
+## 6. Ubicación Actualizada del Proyecto (Migrado desde 51.222.14.183)
+- **Servidor activo:** `167.114.144.57` (usuario `almalinux`, puerto SSH `54321`)
+- **Carpeta del proyecto:** `/home/almalinux/hackaton`
+- **URL pública (ruta principal):** `https://gemini50.com/hackaton/` (PM2 app `hackaton` en puerto interno `3105`)
