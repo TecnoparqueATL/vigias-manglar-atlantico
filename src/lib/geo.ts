@@ -1,5 +1,26 @@
 import type { EvaluacionEspacial, SectorResumen } from './types';
 
+export function formatCoordBrand(lat: number, lon: number): string {
+  const latDir = lat >= 0 ? 'N' : 'S';
+  const lonDir = lon >= 0 ? 'E' : 'O';
+  return `${Math.abs(lat).toFixed(4)}° ${latDir} · ${Math.abs(lon).toFixed(4)}° ${lonDir}`;
+}
+
+export function formatFechaBrand(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${d.getDate()} ${meses[d.getMonth()]} ${d.getFullYear()} · ${hh}:${mm}`;
+}
+
+export function formatCodigoExpediente(localId: string, remoteId?: string | number): string {
+  const raw = String(remoteId ?? localId);
+  const digits = raw.replace(/\D/g, '').slice(-4).padStart(4, '0');
+  return `VM-2026-${digits}`;
+}
+
 function toRad(deg: number): number {
   return (deg * Math.PI) / 180;
 }
@@ -102,22 +123,22 @@ export function evaluarUbicacionOffline(params: {
   }
 
   let prioridad: EvaluacionEspacial['prioridad'] = 'MEDIA';
-  let etiquetaZona = 'Zona de Amortiguamiento / Restauración';
+  let etiquetaZona = 'Zona de amortiguamiento o restauración';
   let fueraDeRango = false;
 
   if (parcheRiesgo) {
     prioridad = 'ALTA';
-    etiquetaZona = `Parche Crítico en Riesgo (${String(parcheRiesgo.causa || 'Presión detectada')})`;
+    etiquetaZona = `Parche en riesgo (${String(parcheRiesgo.causa || 'Presión detectada')})`;
   } else if (dentroManglar) {
     prioridad = 'ALTA';
-    etiquetaZona = 'Zona Núcleo / Manglar Probable Oficial';
+    etiquetaZona = 'Zona núcleo de manglar probable';
   } else if (distanciaSectorKm > 6) {
     prioridad = 'REVISION';
     etiquetaZona = 'Fuera de polígonos de manglar (> 6 km del sector)';
     fueraDeRango = true;
   } else {
     prioridad = 'MEDIA';
-    etiquetaZona = 'Zona de Amortiguamiento / Borde costero';
+    etiquetaZona = 'Borde costero o amortiguamiento';
   }
 
   let confiabilidadGps: EvaluacionEspacial['confiabilidad_gps'] = 'MEDIA';

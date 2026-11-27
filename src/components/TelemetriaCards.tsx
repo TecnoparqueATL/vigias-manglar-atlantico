@@ -75,53 +75,53 @@ export default function TelemetriaCards({ sector }: TelemetriaCardsProps) {
   }, [sector]);
 
   return (
-    <div className="bg-white border border-[#e2e8e2] rounded-xl p-5 shadow-sm">
-      <h3 className="text-base font-black text-[#253526] mb-1">Telemetría Ambiental en Vivo</h3>
-      <p className="text-xs text-[#6b786e] mb-3">{sector?.sector || 'Selecciona un sector'}</p>
+    <div className="bg-[var(--superficie)] border border-[var(--borde)] rounded-[12px] p-4">
+      <h3 className="titulo-2 text-[var(--tinta)] mb-1">Clima y mar en vivo</h3>
+      <p className="cuerpo-chico text-[var(--tinta-suave)] mb-3">{sector?.sector || 'Selecciona un sector'}</p>
 
       <div className="grid grid-cols-2 gap-2.5">
-        <div className="bg-[#f8faf8] border border-[#e2e8e2] rounded-lg p-2.5">
-          <div className="flex items-center gap-1.5 text-xs text-[#6b786e]">
-            <Thermometer className="w-4 h-4 text-[#4b9e55]" />
+        <div className="bg-[var(--fondo)] border border-[var(--borde)] rounded-[12px] p-2.5">
+          <div className="flex items-center gap-1.5 etiqueta text-[var(--tinta-suave)]">
+            <Thermometer className="w-4 h-4 text-[var(--acento)]" strokeWidth={2} />
             <span>Temperatura</span>
           </div>
-          <strong className="text-base font-black text-[#253526]">
+          <strong className="coordenada text-base font-bold text-[var(--tinta)]">
             {data.temp !== '—' ? `${data.temp} °C` : '—'}
           </strong>
         </div>
 
-        <div className="bg-[#f8faf8] border border-[#e2e8e2] rounded-lg p-2.5">
-          <div className="flex items-center gap-1.5 text-xs text-[#6b786e]">
-            <Wind className="w-4 h-4 text-[#4b9e55]" />
+        <div className="bg-[var(--fondo)] border border-[var(--borde)] rounded-[12px] p-2.5">
+          <div className="flex items-center gap-1.5 etiqueta text-[var(--tinta-suave)]">
+            <Wind className="w-4 h-4 text-[var(--acento)]" strokeWidth={2} />
             <span>Viento</span>
           </div>
-          <strong className="text-base font-black text-[#253526]">
+          <strong className="coordenada text-base font-bold text-[var(--tinta)]">
             {data.wind !== '—' ? `${data.wind} km/h` : '—'}
           </strong>
         </div>
 
-        <div className="bg-[#f8faf8] border border-[#e2e8e2] rounded-lg p-2.5">
-          <div className="flex items-center gap-1.5 text-xs text-[#6b786e]">
-            <CloudRain className="w-4 h-4 text-[#4b9e55]" />
+        <div className="bg-[var(--fondo)] border border-[var(--borde)] rounded-[12px] p-2.5">
+          <div className="flex items-center gap-1.5 etiqueta text-[var(--tinta-suave)]">
+            <CloudRain className="w-4 h-4 text-[var(--acento)]" strokeWidth={2} />
             <span>Lluvia</span>
           </div>
-          <strong className="text-base font-black text-[#253526]">
+          <strong className="coordenada text-base font-bold text-[var(--tinta)]">
             {data.rain !== '—' ? `${data.rain} mm` : '—'}
           </strong>
         </div>
 
-        <div className="bg-[#f8faf8] border border-[#e2e8e2] rounded-lg p-2.5">
-          <div className="flex items-center gap-1.5 text-xs text-[#6b786e]">
-            <Waves className="w-4 h-4 text-[#4b9e55]" />
+        <div className="bg-[var(--fondo)] border border-[var(--borde)] rounded-[12px] p-2.5">
+          <div className="flex items-center gap-1.5 etiqueta text-[var(--tinta-suave)]">
+            <Waves className="w-4 h-4 text-[var(--acento)]" strokeWidth={2} />
             <span>Oleaje</span>
           </div>
-          <strong className="text-base font-black text-[#253526]">
+          <strong className="coordenada text-base font-bold text-[var(--tinta)]">
             {data.wave !== '—' && data.wave !== 'N/A' ? `${data.wave} m` : 'N/A'}
           </strong>
         </div>
       </div>
 
-      <p className="text-xs text-[#6b786e] mt-2.5">{data.source}</p>
+      <p className="cuerpo-chico text-[var(--tinta-suave)] mt-2.5">{data.source}</p>
     </div>
   );
 }

@@ -1,28 +1,19 @@
 @import "tailwindcss";
+@import "../../public/brand/tokens.css";
 
 @layer base {
-  :root {
-    --earth-dark: #191612;
-    --forest-dark: #253526;
-    --green-main: #4b9e55;
-    --green-hover: #3ca348;
-    --gold-cta: #ecb338;
-  }
-
   body {
-    font-family: 'Lato', system-ui, -apple-system, sans-serif;
-    background-color: #f5f6f4;
-    color: #242424;
+    font-family: var(--font-texto);
+    font-size: 17px;
+    line-height: 26px;
+    background-color: var(--fondo);
+    color: var(--tinta);
   }
 }
 
-.font-editorial {
-  font-family: 'Merriweather', Georgia, serif;
-}
-
-.hero-manglar-bg {
+.hero-brand-bg {
   background-image:
-    linear-gradient(120deg, rgba(25, 22, 18, 0.90) 0%, rgba(37, 53, 38, 0.84) 58%, rgba(44, 94, 52, 0.72) 100%),
+    linear-gradient(125deg, rgba(16, 41, 58, 0.92) 0%, rgba(16, 41, 58, 0.84) 55%, rgba(22, 122, 114, 0.78) 100%),
     url('/hackaton/images/hero-manglar.jpg');
   background-position: center;
   background-size: cover;

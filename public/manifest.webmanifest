@@ -1,15 +1,15 @@
 {
-  "name": "ManglarHack Atlántico — Vigías del Manglar",
-  "short_name": "Vigías Manglar",
-  "description": "Herramienta PWA Offline-First de ciencia ciudadana y monitoreo en tiempo real para proteger los manglares del Atlántico.",
-  "start_url": "/",
+  "name": "Vigía Manglar — Ciencia ciudadana · Atlántico",
+  "short_name": "Vigía Manglar",
+  "description": "Lo que ves en el manglar, cuéntalo aquí. Reportes ciudadanos offline-first para el Atlántico.",
+  "start_url": "/hackaton",
   "display": "standalone",
-  "background_color": "#0b221a",
-  "theme_color": "#114b38",
+  "background_color": "#10293a",
+  "theme_color": "#10293a",
   "lang": "es-CO",
   "icons": [
     {
-      "src": "/icons/icon.svg",
+      "src": "/hackaton/brand/logos/vigia-simbolo.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

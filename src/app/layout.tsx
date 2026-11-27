@@ -2,29 +2,29 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Vigías del Manglar — Atlántico C.R.A.',
+  title: 'Vigía Manglar — Ciencia ciudadana · Atlántico',
   description:
-    'Herramienta PWA Offline-First de ciencia ciudadana y monitoreo ambiental en tiempo real para los manglares del Atlántico.',
+    'Lo que ves en el manglar, cuéntalo aquí. Reportes ciudadanos georreferenciados con o sin internet para la C.R.A. Atlántico.',
   manifest: '/hackaton/manifest.webmanifest',
   icons: {
-    icon: '/hackaton/icons/icon.svg',
+    icon: '/hackaton/brand/logos/favicon.svg',
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#253526',
+  themeColor: '#10293a',
   width: 'device-width',
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es-CO">
+    <html lang="es-CO" data-theme="claro">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=Merriweather:ital,wght@0,400;0,700;1,400&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&family=Sora:wght@400;600;700&display=swap"
           rel="stylesheet"
         />
         <link
@@ -33,7 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           crossOrigin=""
         />
       </head>
-      <body className="min-h-screen flex flex-col bg-[#f5f6f4] text-[#242424]">
+      <body className="min-h-screen flex flex-col bg-[var(--fondo)] text-[var(--tinta)]">
         {children}
       </body>
     </html>

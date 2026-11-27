@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
-import type { SectorResumen } from '@/lib/types';
+import type { ReporteCiudadano, SectorResumen } from '@/lib/types';
 
 interface MapaManglarProps {
   mode: 'mini' | 'main';
@@ -14,6 +14,7 @@ interface MapaManglarProps {
   riesgoGeo?: GeoJSON.GeoJsonObject | null;
   secoGeo?: GeoJSON.GeoJsonObject | null;
   cambiosGeo?: GeoJSON.GeoJsonObject | null;
+  reportes?: ReporteCiudadano[];
   visibleLayers?: {
     manglar: boolean;
     riesgo: boolean;
@@ -32,12 +33,14 @@ export default function MapaManglar({
   riesgoGeo,
   secoGeo,
   cambiosGeo,
+  reportes = [],
   visibleLayers = { manglar: true, riesgo: true, seco: false, cambios: true },
 }: MapaManglarProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
   const layersRef = useRef<Record<string, L.Layer>>({});
+  const reportesLayerRef = useRef<L.LayerGroup | null>(null);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -50,10 +53,10 @@ export default function MapaManglar({
 
     if (mode === 'mini') {
       const markerIcon = L.divIcon({
-        className: 'custom-pin',
-        html: '<div style="width:18px;height:18px;border-radius:50%;background:#4b9e55;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.45)"></div>',
-        iconSize: [18, 18],
-        iconAnchor: [9, 9],
+        className: 'vigia-pin-marker',
+        html: '<div style="width:20px;height:20px;border-radius:50%;background:#167a72;border:3px solid #fff;box-shadow:0 2px 8px rgba(16,41,58,0.4)"></div>',
+        iconSize: [20, 20],
+        iconAnchor: [10, 10],
       });
       const marker = L.marker(center, { draggable: true, icon: markerIcon }).addTo(map);
       marker.on('dragend', () => {
@@ -61,6 +64,8 @@ export default function MapaManglar({
         onMarkerDrag?.(pos.lat, pos.lng);
       });
       markerRef.current = marker;
+    } else {
+      reportesLayerRef.current = L.layerGroup().addTo(map);
     }
 
     mapRef.current = map;
@@ -82,7 +87,7 @@ export default function MapaManglar({
 
     if (manglarGeo) {
       const l = L.geoJSON(manglarGeo, {
-        style: { color: '#22c55e', weight: 1.5, fillOpacity: 0.28 },
+        style: { color: '#3da57a', weight: 1.5, fillOpacity: 0.3 },
       });
       layersRef.current.manglar = l;
       if (mode === 'mini' || visibleLayers.manglar) l.addTo(map);
@@ -91,11 +96,11 @@ export default function MapaManglar({
     if (mode === 'main') {
       if (riesgoGeo) {
         const l = L.geoJSON(riesgoGeo, {
-          style: { color: '#ef4444', weight: 2, fillOpacity: 0.45 },
+          style: { color: '#d9534a', weight: 2, fillOpacity: 0.42 },
           onEachFeature: (f, layer) => {
             const p = (f.properties || {}) as Record<string, unknown>;
             layer.bindPopup(
-              `<b>Parche en riesgo</b><br>Causa: ${String(p.causa || 'N/D')}<br>Índice riesgo: ${String(p.indice_riesgo ?? 'N/D')}`
+              `<b>Amenaza / Riesgo</b><br>Causa: ${String(p.causa || 'N/D')}<br>Índice: ${String(p.indice_riesgo ?? 'N/D')}`
             );
           },
         });
@@ -105,10 +110,10 @@ export default function MapaManglar({
 
       if (secoGeo) {
         const l = L.geoJSON(secoGeo, {
-          style: { color: '#f59e0b', weight: 2, fillOpacity: 0.4 },
+          style: { color: '#f2b84b', weight: 2, fillOpacity: 0.4 },
           onEachFeature: (f, layer) => {
             const p = (f.properties || {}) as Record<string, unknown>;
-            layer.bindPopup(`<b>Anomalía Sequía 2026</b><br>Sector: ${String(p.sector || 'N/D')}`);
+            layer.bindPopup(`<b>Sequía 2026</b><br>Sector: ${String(p.sector || 'N/D')}`);
           },
         });
         layersRef.current.seco = l;
@@ -118,7 +123,7 @@ export default function MapaManglar({
       if (cambiosGeo) {
         const l = L.geoJSON(cambiosGeo, {
           style: (f) => ({
-            color: f?.properties?.tipo === 'ganancia' ? '#38bdf8' : '#fb7185',
+            color: f?.properties?.tipo === 'ganancia' ? '#3ccbbe' : '#d9534a',
             weight: 2,
             fillOpacity: 0.4,
           }),
@@ -134,6 +139,26 @@ export default function MapaManglar({
       }
     }
   }, [manglarGeo, riesgoGeo, secoGeo, cambiosGeo, visibleLayers, mode]);
+
+  useEffect(() => {
+    if (mode !== 'main' || !reportesLayerRef.current) return;
+    const grp = reportesLayerRef.current;
+    grp.clearLayers();
+
+    const pinIcon = L.icon({
+      iconUrl: '/hackaton/brand/logos/vigia-simbolo.svg',
+      iconSize: [28, 32],
+      iconAnchor: [14, 32],
+      popupAnchor: [0, -28],
+    });
+
+    reportes.forEach((r) => {
+      if (!r.lat || !r.lon) return;
+      const m = L.marker([r.lat, r.lon], { icon: pinIcon });
+      m.bindPopup(`<b>${r.tipo}</b><br>${r.sector}<br>Estado: ${r.estado_cra}`);
+      m.addTo(grp);
+    });
+  }, [reportes, mode]);
 
   useEffect(() => {
     if (mode === 'mini' && markerPos && markerRef.current && mapRef.current) {
@@ -160,8 +185,8 @@ export default function MapaManglar({
       ref={containerRef}
       className={
         mode === 'mini'
-          ? 'h-60 w-full rounded-lg border border-[#e2e8e2] overflow-hidden'
-          : 'h-[440px] w-full rounded-lg border border-[#e2e8e2] overflow-hidden mt-3'
+          ? 'h-60 w-full rounded-[12px] border border-[var(--borde)] overflow-hidden'
+          : 'h-[440px] w-full rounded-[12px] border border-[var(--borde)] overflow-hidden'
       }
     />
   );

@@ -83,17 +83,17 @@ export default function ExportadorDatos({ reportes, onNotify }: ExportadorDatosP
       <button
         type="button"
         onClick={exportarGeoJSON}
-        className="inline-flex items-center gap-1.5 bg-[#4b9e55] hover:bg-[#3ca348] text-white font-bold text-xs uppercase tracking-wide px-3.5 py-2 rounded-md transition cursor-pointer"
+        className="min-h-[48px] inline-flex items-center gap-2 bg-[var(--acento)] hover:opacity-95 text-[var(--sobre-acento)] font-bold text-xs uppercase tracking-wide px-4 rounded-[12px] transition cursor-pointer"
       >
-        <Download className="w-4 h-4" />
-        Exportar GeoJSON
+        <Download className="w-4 h-4" strokeWidth={2} />
+        Exportar datos (GeoJSON)
       </button>
       <button
         type="button"
         onClick={exportarCSV}
-        className="inline-flex items-center gap-1.5 bg-white hover:border-[#4b9e55] text-[#253526] border border-[#e2e8e2] font-bold text-xs uppercase tracking-wide px-3.5 py-2 rounded-md transition cursor-pointer"
+        className="min-h-[48px] inline-flex items-center gap-2 bg-[var(--superficie)] hover:border-[var(--acento)] text-[var(--tinta)] border border-[var(--borde)] font-bold text-xs uppercase tracking-wide px-4 rounded-[12px] transition cursor-pointer"
       >
-        <FileSpreadsheet className="w-4 h-4 text-[#4b9e55]" />
+        <FileSpreadsheet className="w-4 h-4 text-[var(--acento)]" strokeWidth={2} />
         Exportar CSV
       </button>
     </div>

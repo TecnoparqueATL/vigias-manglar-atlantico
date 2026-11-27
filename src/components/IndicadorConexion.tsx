@@ -40,23 +40,27 @@ export default function IndicadorConexion({ pendingCount, onSync }: IndicadorCon
   return (
     <div className="flex items-center gap-2 flex-wrap">
       <span
-        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${
+        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${
           online
-            ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40'
-            : 'bg-amber-950/70 text-amber-300 border-amber-500/40'
+            ? 'bg-[#163a2c] text-[#3ccbbe] border-[#3ccbbe]/40'
+            : 'bg-[#3a2f17] text-[#f2b84b] border-[#f2b84b]/40'
         }`}
       >
-        {online ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
-        {online ? 'En línea' : 'Modo Offline'}
+        {online ? (
+          <Wifi className="w-4 h-4" strokeWidth={2} />
+        ) : (
+          <WifiOff className="w-4 h-4" strokeWidth={2} />
+        )}
+        {online ? 'En línea' : 'Sin internet'}
       </span>
 
       <button
         type="button"
         onClick={handleManualSync}
         disabled={syncing}
-        className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-md px-2.5 py-1 text-xs font-bold transition cursor-pointer disabled:opacity-60"
+        className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-[#eef6f3] border border-white/20 rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer disabled:opacity-60"
       >
-        <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+        <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} strokeWidth={2} />
         Sincronizar ({pendingCount})
       </button>
     </div>
