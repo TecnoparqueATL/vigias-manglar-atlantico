@@ -14,12 +14,14 @@ interface MapaManglarProps {
   riesgoGeo?: GeoJSON.GeoJsonObject | null;
   secoGeo?: GeoJSON.GeoJsonObject | null;
   cambiosGeo?: GeoJSON.GeoJsonObject | null;
+  prioridadesGeo?: GeoJSON.GeoJsonObject | null;
   reportes?: ReporteCiudadano[];
   visibleLayers?: {
     manglar: boolean;
     riesgo: boolean;
     seco: boolean;
     cambios: boolean;
+    prioridades?: boolean;
   };
 }
 
@@ -33,8 +35,9 @@ export default function MapaManglar({
   riesgoGeo,
   secoGeo,
   cambiosGeo,
+  prioridadesGeo,
   reportes = [],
-  visibleLayers = { manglar: true, riesgo: true, seco: false, cambios: true },
+  visibleLayers = { manglar: true, riesgo: true, seco: false, cambios: true, prioridades: true },
 }: MapaManglarProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -137,8 +140,30 @@ export default function MapaManglar({
         layersRef.current.cambios = l;
         if (visibleLayers.cambios) l.addTo(map);
       }
+
+      if (prioridadesGeo) {
+        const l = L.geoJSON(prioridadesGeo, {
+          style: (f) => {
+            const prio = String(f?.properties?.prioridad || f?.properties?.nivel || '').toLowerCase();
+            const color = prio.includes('alta')
+              ? '#b8382f'
+              : prio.includes('media')
+              ? '#8a5a00'
+              : '#246b4a';
+            return { color, weight: 2, fillOpacity: 0.35 };
+          },
+          onEachFeature: (f, layer) => {
+            const p = (f.properties || {}) as Record<string, unknown>;
+            layer.bindPopup(
+              `<b>Prioridad C.R.A.: ${String(p.prioridad || p.nivel || 'N/D')}</b><br>${String(p.sector || p.zona || '')}`
+            );
+          },
+        });
+        layersRef.current.prioridades = l;
+        if (visibleLayers.prioridades) l.addTo(map);
+      }
     }
-  }, [manglarGeo, riesgoGeo, secoGeo, cambiosGeo, visibleLayers, mode]);
+  }, [manglarGeo, riesgoGeo, secoGeo, cambiosGeo, prioridadesGeo, visibleLayers, mode]);
 
   useEffect(() => {
     if (mode !== 'main' || !reportesLayerRef.current) return;

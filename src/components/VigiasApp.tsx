@@ -55,6 +55,7 @@ export default function VigiasApp({
   const [riesgoGeo, setRiesgoGeo] = useState<GeoJSON.GeoJsonObject | null>(null);
   const [secoGeo, setSecoGeo] = useState<GeoJSON.GeoJsonObject | null>(null);
   const [cambiosGeo, setCambiosGeo] = useState<GeoJSON.GeoJsonObject | null>(null);
+  const [prioridadesGeo, setPrioridadesGeo] = useState<GeoJSON.GeoJsonObject | null>(null);
   const [sectorActivo, setSectorActivo] = useState<SectorResumen | null>(
     sectoresIniciales[0] || null
   );
@@ -63,6 +64,7 @@ export default function VigiasApp({
     riesgo: true,
     seco: false,
     cambios: true,
+    prioridades: true,
   });
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
@@ -167,12 +169,16 @@ export default function VigiasApp({
       fetch('/hackaton/datos/procesados/cambios_confirmados.geojson').then((r) =>
         r.ok ? r.json() : null
       ),
+      fetch('/hackaton/datos/procesados/prioridades_conservacion_manglar.geojson').then((r) =>
+        r.ok ? r.json() : null
+      ),
     ])
-      .then(([m, r, s, c]) => {
+      .then(([m, r, s, c, p]) => {
         setManglarGeo(m);
         setRiesgoGeo(r);
         setSecoGeo(s);
         setCambiosGeo(c);
+        setPrioridadesGeo(p);
       })
       .catch(() => {});
 
@@ -498,6 +504,17 @@ export default function VigiasApp({
                   <span className="w-3 h-3 rounded-full bg-[#3ccbbe] inline-block" />
                   Cambios confirmados
                 </label>
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={visibleLayers.prioridades}
+                    onChange={(e) =>
+                      setVisibleLayers((v) => ({ ...v, prioridades: e.target.checked }))
+                    }
+                  />
+                  <span className="w-3 h-3 rounded-full bg-[#b8382f] inline-block" />
+                  Prioridades de Conservación C.R.A.
+                </label>
               </div>
 
               <MapaManglar
@@ -507,6 +524,7 @@ export default function VigiasApp({
                 riesgoGeo={riesgoGeo}
                 secoGeo={secoGeo}
                 cambiosGeo={cambiosGeo}
+                prioridadesGeo={prioridadesGeo}
                 reportes={reportes}
                 visibleLayers={visibleLayers}
               />
