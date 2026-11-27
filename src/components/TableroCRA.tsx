@@ -283,6 +283,76 @@ export default function TableroCRA({
     onNotify('Sesión institucional cerrada.', 'ok');
   };
 
+  // Exportar expediente individual a PDF
+  const exportarExpedientePDF = async (rep: ReporteCiudadano) => {
+    try {
+      const { jsPDF } = await import('jspdf');
+      const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+      const cod = formatCodigoExpediente(rep.local_id, rep.remote_id);
+
+      doc.setFillColor(16, 41, 58);
+      doc.rect(0, 0, 210, 26, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(15);
+      doc.text(`Expediente ${cod} — Vigía Manglar`, 14, 12);
+      doc.setFontSize(9);
+      doc.text('Corporación Autónoma Regional del Atlántico (C.R.A.) · Res. 1263 / 2018', 14, 19);
+
+      doc.setTextColor(15, 23, 42);
+      doc.setFontSize(11);
+      let y = 36;
+      const lines: Array<[string, string]> = [
+        ['Categoría:', rep.tipo],
+        ['Sector:', rep.sector],
+        ['Prioridad:', rep.prioridad],
+        ['Estado actual:', ESTADOS_BACKEND.find((e) => e.value === rep.estado_cra)?.label || rep.estado_cra],
+        ['Fecha / Hora:', formatFechaBrand(rep.created_at)],
+        ['Coordenadas:', `${formatCoordBrand(rep.lat, rep.lon)} (±${rep.accuracy} m)`],
+        ['Reportado por:', rep.nombre_actor || rep.perfil],
+      ];
+      if (rep.contacto_privado) {
+        lines.push(['Teléfono SMS:', rep.contacto_privado]);
+      }
+      lines.forEach(([k, v]) => {
+        doc.setFont('helvetica', 'bold');
+        doc.text(k, 14, y);
+        doc.setFont('helvetica', 'normal');
+        doc.text(String(v), 52, y);
+        y += 7;
+      });
+
+      y += 3;
+      doc.setFont('helvetica', 'bold');
+      doc.text('Descripción / Relato:', 14, y);
+      y += 6;
+      doc.setFont('helvetica', 'normal');
+      const descLines = doc.splitTextToSize(rep.descripcion || 'Sin descripción.', 182);
+      doc.text(descLines, 14, y);
+      y += descLines.length * 5.5 + 5;
+
+      doc.setFont('helvetica', 'bold');
+      doc.text(`Validación IA (${rep.ia_confidence_score}%):`, 14, y);
+      y += 6;
+      doc.setFont('helvetica', 'normal');
+      const iaLines = doc.splitTextToSize(rep.ia_detalle || 'Sin observaciones.', 182);
+      doc.text(iaLines, 14, y);
+      y += iaLines.length * 5.5 + 6;
+
+      const foto = rep.foto_data_url || (rep.fotos && rep.fotos[0]);
+      if (foto && (foto.startsWith('data:image/jpeg') || foto.startsWith('data:image/png'))) {
+        const fmt = foto.startsWith('data:image/png') ? 'PNG' : 'JPEG';
+        if (y < 210) {
+          doc.addImage(foto, fmt, 14, y, 90, 62);
+        }
+      }
+
+      doc.save(`expediente_${cod}.pdf`);
+      onNotify(`PDF ${cod} descargado.`, 'ok');
+    } catch {
+      onNotify('No fue posible generar el PDF del expediente.', 'err');
+    }
+  };
+
   // Cambio de estado de un reporte
   const cambiarEstado = async (rep: ReporteCiudadano, nuevoEstado: string) => {
     setActualizandoEstadoId(String(rep.local_id));
@@ -1720,9 +1790,19 @@ export default function TableroCRA({
 
               {/* Resolución del Expediente */}
               <div className="pt-2 border-t border-slate-200">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-2">
-                  Resolución del Expediente:
-                </span>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                    Resolución del Expediente:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => exportarExpedientePDF(modalRep)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-[11px] font-bold cursor-pointer transition"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>Descargar PDF</span>
+                  </button>
+                </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <button
                     type="button"

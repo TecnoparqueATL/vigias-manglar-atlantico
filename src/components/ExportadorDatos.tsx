@@ -1,6 +1,7 @@
 'use client';
 
-import { Download, FileSpreadsheet } from 'lucide-react';
+import { Download, FileSpreadsheet, FileText } from 'lucide-react';
+import { formatCodigoExpediente, formatCoordBrand, formatFechaBrand } from '@/lib/geo';
 import type { ReporteCiudadano } from '@/lib/types';
 
 interface ExportadorDatosProps {
@@ -78,6 +79,48 @@ export default function ExportadorDatos({ reportes, onNotify }: ExportadorDatosP
     onNotify('Archivo CSV (datos.gov.co) exportado.');
   };
 
+  const exportarPDF = async () => {
+    try {
+      const { jsPDF } = await import('jspdf');
+      const { default: autoTable } = await import('jspdf-autotable');
+
+      const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      doc.setFillColor(16, 41, 58);
+      doc.rect(0, 0, 297, 24, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(15);
+      doc.text('Vigía Manglar — Reporte Consolidado de Ciencia Ciudadana', 14, 11);
+      doc.setFontSize(9);
+      doc.text(
+        `Corporación Autónoma Regional del Atlántico (C.R.A.) · Generado: ${new Date().toLocaleString('es-CO')} · Total: ${reportes.length} registros`,
+        14,
+        18
+      );
+
+      autoTable(doc, {
+        startY: 29,
+        styles: { fontSize: 8, cellPadding: 2.5 },
+        headStyles: { fillColor: [22, 122, 114], textColor: 255, fontStyle: 'bold' },
+        head: [['Expediente', 'Fecha', 'Sector', 'Categoría', 'Prioridad', 'Estado', 'Coordenadas', 'Descripción']],
+        body: reportes.map((r) => [
+          formatCodigoExpediente(r.local_id, r.remote_id),
+          formatFechaBrand(r.created_at),
+          r.sector,
+          r.tipo,
+          r.prioridad,
+          r.estado_cra,
+          formatCoordBrand(r.lat, r.lon),
+          (r.descripcion || '').slice(0, 90),
+        ]),
+      });
+
+      doc.save('reportes_manglar_atlantico.pdf');
+      onNotify('Archivo PDF exportado.');
+    } catch {
+      onNotify('No fue posible generar el PDF.');
+    }
+  };
+
   return (
     <div className="flex items-center gap-2 flex-wrap">
       <button
@@ -95,6 +138,14 @@ export default function ExportadorDatos({ reportes, onNotify }: ExportadorDatosP
       >
         <FileSpreadsheet className="w-4 h-4 text-[var(--acento)]" strokeWidth={2} />
         Exportar CSV
+      </button>
+      <button
+        type="button"
+        onClick={exportarPDF}
+        className="min-h-[48px] inline-flex items-center gap-2 bg-[var(--superficie)] hover:border-rose-600 text-[var(--tinta)] border border-[var(--borde)] font-bold text-xs uppercase tracking-wide px-4 rounded-[12px] transition cursor-pointer"
+      >
+        <FileText className="w-4 h-4 text-rose-700" strokeWidth={2} />
+        Exportar PDF
       </button>
     </div>
   );
