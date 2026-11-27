@@ -33,7 +33,7 @@ const state = {
 // --- 1. Registro Service Worker ---
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch((err) =>
+    navigator.serviceWorker.register('/sw.js').catch((err) =>
       console.warn('Error registrando SW:', err)
     );
   });
@@ -57,22 +57,42 @@ window.addEventListener('online', () => {
 });
 window.addEventListener('offline', updateNetworkBadge);
 
-// --- 3. Navegación por pestañas ---
+// --- 3. Navegación por pestañas y CTAs ---
+function activarTab(target) {
+  document.querySelectorAll('.tab').forEach((b) => {
+    b.classList.toggle('active', b.dataset.tab === target);
+  });
+  document.querySelectorAll('.view').forEach((v) => {
+    v.classList.toggle('active', v.id === `view-${target}`);
+  });
+  if (target === 'mapa' && state.mainMap) {
+    setTimeout(() => state.mainMap.invalidateSize(), 120);
+  }
+  if (target === 'reportar' && state.miniMap) {
+    setTimeout(() => state.miniMap.invalidateSize(), 120);
+  }
+}
+
 document.querySelectorAll('.tab').forEach((btn) => {
+  btn.addEventListener('click', () => activarTab(btn.dataset.tab));
+});
+
+document.querySelectorAll('[data-jump]').forEach((btn) => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.tab').forEach((b) => b.classList.remove('active'));
-    document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
-    btn.classList.add('active');
-    const target = btn.dataset.tab;
-    document.getElementById(`view-${target}`).classList.add('active');
-    if (target === 'mapa' && state.mainMap) {
-      setTimeout(() => state.mainMap.invalidateSize(), 120);
-    }
-    if (target === 'reportar' && state.miniMap) {
-      setTimeout(() => state.miniMap.invalidateSize(), 120);
-    }
+    activarTab(btn.dataset.jump);
+    document.querySelector('.container')?.scrollIntoView({ behavior: 'smooth' });
   });
 });
+
+function showToast(msg, variant = 'ok') {
+  const box = document.getElementById('toast-container');
+  if (!box) return;
+  const el = document.createElement('div');
+  el.className = `toast ${variant === 'warn' ? 'toast-warn' : variant === 'err' ? 'toast-err' : ''}`;
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => el.remove(), 3600);
+}
 
 // --- 4. Carga de Datos C.R.A. (Offline-first via SW cache) ---
 async function fetchJsonSafe(url) {
@@ -87,13 +107,13 @@ async function fetchJsonSafe(url) {
 
 async function cargarDatosBase() {
   const [sectores, reglas, carbono, manglar, riesgo, seco, cambios] = await Promise.all([
-    fetchJsonSafe('./datos/procesados/sectores_resumen.json'),
-    fetchJsonSafe('./datos/procesados/apis_y_reglas_cra.json'),
-    fetchJsonSafe('./datos/procesados/carbono_plan_validacion.json'),
-    fetchJsonSafe('./datos/procesados/manglar_probable_2025.geojson'),
-    fetchJsonSafe('./datos/procesados/parches_riesgo.geojson'),
-    fetchJsonSafe('./datos/procesados/parches_seco_2026.geojson'),
-    fetchJsonSafe('./datos/procesados/cambios_confirmados.geojson')
+    fetchJsonSafe('/datos/procesados/sectores_resumen.json'),
+    fetchJsonSafe('/datos/procesados/apis_y_reglas_cra.json'),
+    fetchJsonSafe('/datos/procesados/carbono_plan_validacion.json'),
+    fetchJsonSafe('/datos/procesados/manglar_probable_2025.geojson'),
+    fetchJsonSafe('/datos/procesados/parches_riesgo.geojson'),
+    fetchJsonSafe('/datos/procesados/parches_seco_2026.geojson'),
+    fetchJsonSafe('/datos/procesados/cambios_confirmados.geojson')
   ]);
 
   state.sectores = sectores || [];
@@ -297,7 +317,7 @@ function renderTelemetria(d) {
 // --- 7. GPS Alta Precisión y Cruce Espacial ---
 document.getElementById('btn-gps').addEventListener('click', () => {
   if (!navigator.geolocation) {
-    alert('Tu navegador no soporta geolocalización.');
+    showToast('Tu navegador no soporta geolocalización.', 'err');
     return;
   }
   const rel = document.getElementById('gps-reliability');
@@ -425,7 +445,7 @@ async function simpleHash(str) {
 document.getElementById('form-reporte').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!state.coords) {
-    alert('Por favor captura tu ubicación GPS o selecciona un sector demo en el paso 1.');
+    showToast('Captura tu ubicación GPS o selecciona un sector demo en el paso 1.', 'warn');
     return;
   }
 
@@ -468,7 +488,7 @@ document.getElementById('form-reporte').addEventListener('submit', async (e) => 
 async function intentarEnviarReporte(reporte) {
   if (!navigator.onLine) return false;
   try {
-    const res = await fetch('./api/reportes', {
+    const res = await fetch('/api/reportes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(reporte)
@@ -544,9 +564,17 @@ async function refrescarReportes() {
         <select data-id="${r.local_id}" class="estado-select">
           ${estados.map((est) => `<option value="${est}" ${est === r.estado_cra ? 'selected' : ''}>${est}</option>`).join('')}
         </select>
+        <button type="button" class="btn btn-outline btn-sm btn-detalle" data-id="${r.local_id}" style="margin-top:4px">👁️ Ver</button>
       </td>
     </tr>
   `).join('');
+
+  document.querySelectorAll('.btn-detalle').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const rep = todos.find((x) => x.local_id === btn.dataset.id);
+      if (rep) abrirModalReporte(rep);
+    });
+  });
 
   document.querySelectorAll('.estado-select').forEach((sel) => {
     sel.addEventListener('change', async (e) => {
@@ -598,6 +626,40 @@ document.getElementById('btn-export-csv').addEventListener('click', () => {
     ...state.reportesLocales.map((r) => cols.map((c) => esc(r[c])).join(','))
   ];
   descargarArchivo('reportes_manglar_atlantico.csv', lines.join('\n'), 'text/csv;charset=utf-8');
+  showToast('CSV descargado correctamente.');
+});
+
+function abrirModalReporte(r) {
+  const modal = document.getElementById('report-modal');
+  const body = document.getElementById('modal-body');
+  document.getElementById('modal-title').textContent = `${r.tipo} · ${r.sector}`;
+  body.innerHTML = `
+    ${r.foto_data_url ? `<img src="${r.foto_data_url}" alt="Evidencia del reporte" />` : '<p class="muted">Sin fotografía adjunta.</p>'}
+    <div><strong>Vigía:</strong> ${r.perfil}</div>
+    <div><strong>Fecha:</strong> ${new Date(r.created_at).toLocaleString('es-CO')}</div>
+    <div><strong>Coordenadas:</strong> ${r.lat}, ${r.lon} (±${r.accuracy} m · Confiabilidad ${r.confiabilidad_gps})</div>
+    <div><strong>Prioridad:</strong> ${r.prioridad} · <strong>Filtro IA:</strong> ${r.ia_confidence_score}/100 (${r.ia_detalle})</div>
+    <p style="margin-top:0.6rem"><strong>Descripción:</strong><br>${r.descripcion}</p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-primary btn-sm modal-estado" data-st="Aprobada">✓ Aprobar</button>
+      <button type="button" class="btn btn-gold btn-sm modal-estado" data-st="En revisión">↻ En revisión</button>
+      <button type="button" class="btn btn-outline btn-sm modal-estado" data-st="Cerrada">Cerrar expediente</button>
+    </div>
+  `;
+  modal.classList.remove('hidden');
+
+  body.querySelectorAll('.modal-estado').forEach((b) => {
+    b.addEventListener('click', async () => {
+      await actualizarEstadoReporteLocal(r.local_id, { estado_cra: b.dataset.st });
+      modal.classList.add('hidden');
+      showToast(`Estado actualizado a: ${b.dataset.st}`);
+      await refrescarReportes();
+    });
+  });
+}
+
+document.getElementById('modal-close')?.addEventListener('click', () => {
+  document.getElementById('report-modal').classList.add('hidden');
 });
 
 function renderCarbonoYReglas() {

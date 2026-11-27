@@ -1,4 +1,4 @@
-const CACHE_NAME = 'manglar-pwa-v2';
+const CACHE_NAME = 'manglar-pwa-v3';
 
 const APP_SHELL = [
   './',
@@ -6,6 +6,9 @@ const APP_SHELL = [
   './styles.css',
   './manifest.webmanifest',
   './icons/icon.svg',
+  './images/hero-manglar.jpg',
+  './images/manglar-caribe.jpg',
+  './images/ciencia-ciudadana.jpg',
   './js/db.js',
   './js/geo.js',
   './js/app.js',
@@ -47,7 +50,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
 
   // API requests: network-first, no stale cache error
-  if (url.pathname.startsWith('./api/')) {
+  if (url.pathname.startsWith('/api/')) {
     event.respondWith(
       fetch(request).catch(() =>
         new Response(JSON.stringify({ offline: true, data: [] }), {
@@ -81,7 +84,7 @@ self.addEventListener('fetch', (event) => {
         return resp;
       }).catch(() => {
         if (request.mode === 'navigate') {
-          return caches.match('./index.html');
+          return caches.match('/index.html');
         }
         return new Response('', { status: 503, statusText: 'Sin conexión' });
       });
