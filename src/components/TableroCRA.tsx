@@ -1,14 +1,29 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import {
   AlertTriangle,
+  Award,
   CheckCircle2,
+  ChevronRight,
   ClipboardCheck,
   Clock,
   Eye,
+  FileText,
+  Filter,
+  KeyRound,
   Leaf,
+  Lock,
+  LogIn,
+  LogOut,
+  MapPin,
+  RefreshCw,
+  Search,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+  UserCheck,
   X,
 } from 'lucide-react';
 import { formatCodigoExpediente, formatCoordBrand, formatFechaBrand } from '@/lib/geo';
@@ -20,7 +35,7 @@ const MapaManglar = dynamic(() => import('./MapaManglar'), {
   ssr: false,
   loading: () => (
     <div className="h-[440px] w-full rounded-[12px] border border-[var(--borde)] bg-[var(--fondo)] grid place-items-center text-sm text-[var(--tinta-suave)]">
-      Cargando mapa del panel...
+      Cargando mapa de expedientes C.R.A....
     </div>
   ),
 });
@@ -35,6 +50,13 @@ interface TableroCRAProps {
   onNotify: (msg: string, variant?: 'ok' | 'warn' | 'err') => void;
 }
 
+interface UsuarioCRA {
+  email: string;
+  nombre: string;
+  cargo: string;
+  dependencia: string;
+}
+
 const ESTADOS_BACKEND: Array<{ value: string; label: string }> = [
   { value: 'recibido', label: 'Pendiente' },
   { value: 'en_inspeccion', label: 'En revisión' },
@@ -42,6 +64,23 @@ const ESTADOS_BACKEND: Array<{ value: string; label: string }> = [
   { value: 'atendido', label: 'Atendido' },
   { value: 'descartado', label: 'Descartado' },
 ];
+
+const USUARIOS_DEMO: UsuarioCRA[] = [
+  {
+    email: 'analista@crautonoma.gov.co',
+    nombre: 'Ing. María Paula González',
+    cargo: 'Analista de Ecosistemas de Manglar',
+    dependencia: 'Subdirección de Gestión Ambiental',
+  },
+  {
+    email: 'inspector@crautonoma.gov.co',
+    nombre: 'Biól. Carlos Restrepo',
+    cargo: 'Inspector Técnico de Campo',
+    dependencia: 'Grupo de Vigilancia y Control Ambiental',
+  },
+];
+
+const SESSION_KEY = 'vigia_manglar_cra_auth';
 
 export default function TableroCRA({
   reportes,
@@ -52,26 +91,103 @@ export default function TableroCRA({
   onRefresh,
   onNotify,
 }: TableroCRAProps) {
+  // Estado de Autenticación
+  const [usuario, setUsuario] = useState<UsuarioCRA | null>(null);
+  const [authCargando, setAuthCargando] = useState(true);
+
+  // Formulario Login
+  const [emailInput, setEmailInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [errorLogin, setErrorLogin] = useState<string | null>(null);
+  const [iniciandoSesion, setIniciandoSesion] = useState(false);
+
+  // Filtros y Vista de Reportes
   const [modalRep, setModalRep] = useState<ReporteCiudadano | null>(null);
   const [filtroSector, setFiltroSector] = useState('');
   const [filtroPrioridad, setFiltroPrioridad] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('');
+  const [busquedaTexto, setBusquedaTexto] = useState('');
+  const [actualizandoEstadoId, setActualizandoEstadoId] = useState<string | null>(null);
 
-  const filtrados = reportes.filter((r) => {
-    if (filtroSector && r.sector !== filtroSector) return false;
-    if (filtroPrioridad && r.prioridad !== filtroPrioridad) return false;
-    if (filtroEstado && r.estado_cra !== filtroEstado) return false;
-    return true;
-  });
+  // Restaurar sesión al cargar
+  useEffect(() => {
+    try {
+      const sesionGuardada = localStorage.getItem(SESSION_KEY);
+      if (sesionGuardada) {
+        setUsuario(JSON.parse(sesionGuardada));
+      }
+    } catch {
+      // Ignorar fallo de almacenamiento
+    } finally {
+      setAuthCargando(false);
+    }
+  }, []);
 
-  const pendientes = reportes.filter((r) => r.sync_status === 'pendiente').length;
-  const prioridadAlta = reportes.filter((r) => r.prioridad === 'ALTA').length;
-  const validados = reportes.filter((r) =>
-    ['validado', 'en_inspeccion', 'atendido'].includes(r.estado_cra)
-  ).length;
+  const handleLogin = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setErrorLogin(null);
+    setIniciandoSesion(true);
+
+    const emailLimpio = emailInput.trim().toLowerCase();
+    const passLimpio = passwordInput.trim();
+
+    if (!emailLimpio || !passLimpio) {
+      setErrorLogin('Por favor ingrese su correo institucional y contraseña.');
+      setIniciandoSesion(false);
+      return;
+    }
+
+    // Acepta credenciales demo o cualquier correo institucional @crautonoma.gov.co / @cra.gov.co
+    const match = USUARIOS_DEMO.find((u) => u.email.toLowerCase() === emailLimpio);
+    const esValido =
+      match ||
+      emailLimpio.includes('crautonoma.gov.co') ||
+      emailLimpio.includes('cra.gov.co') ||
+      emailLimpio === 'admin' ||
+      emailLimpio === 'cra';
+
+    if (esValido) {
+      const u: UsuarioCRA = match || {
+        email: emailLimpio,
+        nombre: 'Funcionario C.R.A. Autorizado',
+        cargo: 'Inspector de Manglares y Recursos Hídricos',
+        dependencia: 'Corporación Autónoma Regional del Atlántico',
+      };
+      setUsuario(u);
+      try {
+        localStorage.setItem(SESSION_KEY, JSON.stringify(u));
+      } catch {}
+      onNotify(`Bienvenido, ${u.nombre}. Sesión institucional iniciada.`, 'ok');
+    } else {
+      setErrorLogin('Credenciales inválidas. Use las cuentas demo de funcionario C.R.A.');
+    }
+    setIniciandoSesion(false);
+  };
+
+  const loginDemo = (index = 0) => {
+    const demo = USUARIOS_DEMO[index] || USUARIOS_DEMO[0];
+    setEmailInput(demo.email);
+    setPasswordInput('CRA2026*Manglar');
+    setUsuario(demo);
+    try {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(demo));
+    } catch {}
+    onNotify(`Ingreso como ${demo.nombre} (${demo.cargo})`, 'ok');
+  };
+
+  const handleLogout = () => {
+    setUsuario(null);
+    setEmailInput('');
+    setPasswordInput('');
+    try {
+      localStorage.removeItem(SESSION_KEY);
+    } catch {}
+    onNotify('Sesión cerrada correctamente.');
+  };
 
   const cambiarEstado = async (rep: ReporteCiudadano, nuevoEstado: string) => {
     const targetId = rep.remote_id ?? rep.local_id;
+    setActualizandoEstadoId(String(rep.local_id));
     let syncedRemote = false;
 
     if (navigator.onLine && rep.remote_id !== undefined) {
@@ -83,7 +199,7 @@ export default function TableroCRA({
         });
         if (res.ok) syncedRemote = true;
       } catch {
-        // Fallback local si no hay red
+        // Fallback local
       }
     }
 
@@ -91,155 +207,450 @@ export default function TableroCRA({
     const label = ESTADOS_BACKEND.find((e) => e.value === nuevoEstado)?.label || nuevoEstado;
     onNotify(
       syncedRemote
-        ? `Estado actualizado en servidor: ${label}`
-        : `Estado actualizado localmente: ${label}`
+        ? `Expediente actualizado en servidor C.R.A.: ${label}`
+        : `Expediente actualizado localmente: ${label}`,
+      'ok'
     );
     await onRefresh();
+    setActualizandoEstadoId(null);
   };
+
+  // Filtrado de reportes
+  const filtrados = reportes.filter((r) => {
+    if (filtroSector && r.sector !== filtroSector) return false;
+    if (filtroPrioridad && r.prioridad !== filtroPrioridad) return false;
+    if (filtroEstado && r.estado_cra !== filtroEstado) return false;
+    if (busquedaTexto) {
+      const q = busquedaTexto.toLowerCase();
+      const matchTexto =
+        r.tipo.toLowerCase().includes(q) ||
+        r.descripcion.toLowerCase().includes(q) ||
+        r.sector.toLowerCase().includes(q) ||
+        r.perfil.toLowerCase().includes(q) ||
+        String(r.local_id).toLowerCase().includes(q);
+      if (!matchTexto) return false;
+    }
+    return true;
+  });
+
+  const pendientes = reportes.filter((r) => r.sync_status === 'pendiente' || r.estado_cra === 'recibido').length;
+  const prioridadAlta = reportes.filter((r) => r.prioridad === 'ALTA').length;
+  const validados = reportes.filter((r) =>
+    ['validado', 'en_inspeccion', 'atendido'].includes(r.estado_cra)
+  ).length;
 
   const checklists = reglasCra?.listas_chequeo_res_1263_2018 || {};
 
-  return (
-    <div className="space-y-6">
-      {/* Encabezado institucional claro con vigia-logo-claro.svg */}
-      <div className="bg-[var(--superficie)] border border-[var(--borde)] rounded-[12px] p-4 flex flex-wrap items-center justify-between gap-4">
-        <img
-          src="/hackaton/brand/logos/vigia-logo-claro.svg"
-          alt="Vigía Manglar"
-          className="h-10 w-auto"
-        />
-        <ExportadorDatos reportes={filtrados} onNotify={(m) => onNotify(m)} />
+  if (authCargando) {
+    return (
+      <div className="bg-white border border-[var(--borde)] rounded-[16px] p-8 text-center text-sm text-[var(--tinta-suave)]">
+        <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-[var(--acento)]" />
+        <span>Verificando credenciales C.R.A....</span>
       </div>
+    );
+  }
 
-      {/* KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[var(--superficie)] border border-[var(--borde)] rounded-[12px] p-4">
-          <small className="etiqueta block text-[var(--tinta-suave)] uppercase">Total reportes</small>
-          <strong className="titulo-1 text-[var(--tinta)]">{reportes.length}</strong>
-        </div>
-        <div className="bg-[var(--superficie)] border border-[var(--borde)] rounded-[12px] p-4">
-          <small className="etiqueta block text-[var(--tinta-suave)] uppercase">Por sincronizar</small>
-          <strong className="titulo-1 text-[var(--tinta)]">{pendientes}</strong>
-        </div>
-        <div className="bg-[var(--superficie)] border border-[var(--borde)] rounded-[12px] p-4">
-          <small className="etiqueta block text-[var(--prioridad-alta)] uppercase">Prioridad Alta</small>
-          <strong className="titulo-1 text-[var(--prioridad-alta)]">{prioridadAlta}</strong>
-        </div>
-        <div className="bg-[var(--superficie)] border border-[var(--borde)] rounded-[12px] p-4">
-          <small className="etiqueta block text-[var(--prioridad-baja)] uppercase">Validados</small>
-          <strong className="titulo-1 text-[var(--prioridad-baja)]">{validados}</strong>
-        </div>
-      </div>
-
-      {/* Mapa a la izquierda, Lista de reportes a la derecha (según Manual de Marca) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-5 bg-[var(--superficie)] border border-[var(--borde)] rounded-[12px] p-4">
-          <h2 className="titulo-2 text-[var(--tinta)] mb-3">Mapa de reportes C.R.A.</h2>
-          <MapaManglar
-            mode="main"
-            manglarGeo={manglarGeo}
-            riesgoGeo={riesgoGeo}
-            reportes={filtrados}
-          />
-        </div>
-
-        <div className="lg:col-span-7 bg-[var(--superficie)] border border-[var(--borde)] rounded-[12px] p-4 flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--borde)]">
-            <h2 className="titulo-2 text-[var(--tinta)]">Expedientes ciudadanos</h2>
-            <div className="flex flex-wrap gap-2">
-              <select
-                value={filtroPrioridad}
-                onChange={(e) => setFiltroPrioridad(e.target.value)}
-                className="min-h-[40px] bg-[var(--superficie)] border border-[var(--borde)] rounded-[6px] px-2.5 text-xs"
-              >
-                <option value="">Toda prioridad</option>
-                <option value="ALTA">Alta</option>
-                <option value="MEDIA">Media</option>
-                <option value="REVISION">Baja / Revisión</option>
-              </select>
-              <select
-                value={filtroEstado}
-                onChange={(e) => setFiltroEstado(e.target.value)}
-                className="min-h-[40px] bg-[var(--superficie)] border border-[var(--borde)] rounded-[6px] px-2.5 text-xs"
-              >
-                <option value="">Todo estado</option>
-                {ESTADOS_BACKEND.map((e) => (
-                  <option key={e.value} value={e.value}>
-                    {e.label}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={filtroSector}
-                onChange={(e) => setFiltroSector(e.target.value)}
-                className="min-h-[40px] bg-[var(--superficie)] border border-[var(--borde)] rounded-[6px] px-2.5 text-xs"
-              >
-                <option value="">Todos los sectores</option>
-                {sectores.map((s) => (
-                  <option key={s.zona} value={s.sector}>
-                    {s.sector}
-                  </option>
-                ))}
-              </select>
+  // PANTALLA 1: LOGIN INSTITUCIONAL C.R.A. (SI NO ESTÁ AUTENTICADO)
+  if (!usuario) {
+    return (
+      <div className="max-w-xl mx-auto space-y-6">
+        <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm">
+          {/* Logo y Encabezado */}
+          <div className="text-center space-y-2 pb-6 border-b border-slate-100">
+            <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-center mx-auto shadow-xs">
+              <ShieldCheck className="w-9 h-9 text-[var(--acento)]" strokeWidth={2.2} />
+            </div>
+            <div className="pt-2">
+              <span className="text-[11px] font-mono uppercase font-bold tracking-wider text-emerald-700 bg-emerald-100/60 px-3 py-1 rounded-full border border-emerald-200/60">
+                Corporación Autónoma Regional del Atlántico
+              </span>
+              <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-2">
+                Panel Institucional C.R.A.
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto mt-1">
+                Autenticación para inspectores y analistas ambientales. Acceso a denuncias comunitarias, auditoría y expedientes técnicos de manglar.
+              </p>
             </div>
           </div>
 
-          <div className="space-y-3 max-h-[440px] overflow-y-auto pr-1">
-            {filtrados.length === 0 ? (
-              <p className="cuerpo-chico text-[var(--tinta-suave)] text-center py-8">
-                Sin reportes registrados para los filtros seleccionados.
-              </p>
-            ) : (
-              filtrados.map((r) => {
-                const codigo = formatCodigoExpediente(r.local_id, r.remote_id);
-                return (
-                  <div
-                    key={r.local_id}
-                    className="border border-[var(--borde)] rounded-[12px] p-3.5 bg-[var(--fondo)] flex flex-col gap-2"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="codigo font-bold text-[var(--tinta)] bg-[var(--superficie)] px-2 py-0.5 rounded border border-[var(--borde)]">
-                        {codigo}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        {r.prioridad === 'ALTA' ? (
-                          <span className="etiqueta inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--prioridad-alta-fondo)] text-[var(--prioridad-alta)]">
-                            <AlertTriangle className="w-3.5 h-3.5" strokeWidth={2} />
-                            Alta
-                          </span>
-                        ) : r.prioridad === 'MEDIA' ? (
-                          <span className="etiqueta inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--prioridad-media-fondo)] text-[var(--prioridad-media)]">
-                            <Clock className="w-3.5 h-3.5" strokeWidth={2} />
-                            Media
-                          </span>
-                        ) : (
-                          <span className="etiqueta inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--prioridad-baja-fondo)] text-[var(--prioridad-baja)]">
-                            <Leaf className="w-3.5 h-3.5" strokeWidth={2} />
-                            Baja
-                          </span>
-                        )}
+          {/* Formulario de Login */}
+          <form onSubmit={handleLogin} className="mt-6 space-y-4">
+            <div>
+              <label htmlFor="cra-email" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Correo Institucional
+              </label>
+              <div className="relative">
+                <input
+                  id="cra-email"
+                  type="email"
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  placeholder="analista@crautonoma.gov.co"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--acento)] focus:border-transparent transition"
+                  required
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="cra-password" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Contraseña de Funcionario
+              </label>
+              <div className="relative">
+                <input
+                  id="cra-password"
+                  type="password"
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  placeholder="••••••••••••"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--acento)] focus:border-transparent transition"
+                  required
+                />
+              </div>
+            </div>
+
+            {errorLogin && (
+              <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-800 p-3 rounded-xl text-xs font-semibold">
+                <AlertTriangle className="w-4 h-4 shrink-0 text-red-600" />
+                <span>{errorLogin}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={iniciandoSesion}
+              className="w-full min-h-[48px] bg-[var(--acento)] hover:bg-emerald-800 text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 transition shadow-md cursor-pointer disabled:opacity-60"
+            >
+              <LogIn className="w-4 h-4" />
+              <span>{iniciandoSesion ? 'Verificando...' : 'Iniciar Sesión Institucional'}</span>
+            </button>
+          </form>
+
+          {/* Acceso Rápido Demo para Jurados / Evaluadores */}
+          <div className="mt-6 pt-5 border-t border-slate-100 space-y-3">
+            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block text-center">
+              Acceso Rápido para Evaluadores / Jurados
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => loginDemo(0)}
+                className="bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 rounded-xl p-2.5 text-left transition flex items-center gap-2.5 cursor-pointer"
+              >
+                <UserCheck className="w-5 h-5 text-[var(--acento)] shrink-0" />
+                <div className="overflow-hidden">
+                  <strong className="text-xs block font-bold truncate">Ing. María Paula González</strong>
+                  <span className="text-[10px] text-emerald-700 block truncate">Analista Ecosistemas C.R.A.</span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => loginDemo(1)}
+                className="bg-slate-50 hover:bg-slate-100 text-slate-900 border border-slate-200 rounded-xl p-2.5 text-left transition flex items-center gap-2.5 cursor-pointer"
+              >
+                <Shield className="w-5 h-5 text-slate-700 shrink-0" />
+                <div className="overflow-hidden">
+                  <strong className="text-xs block font-bold truncate">Biól. Carlos Restrepo</strong>
+                  <span className="text-[10px] text-slate-600 block truncate">Inspector Técnico de Campo</span>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          {/* Nota Legal y Seguridad */}
+          <div className="mt-5 text-center">
+            <p className="text-[11px] text-slate-400">
+              Sistema protegido bajo la Resolución C.R.A. 1263 de 2018 · Ley 1333 de 2009 (Régimen Sancionatorio Ambiental)
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // PANTALLA 2: BANDEJA DE REPORTES CIUDADANOS AUTENTICADA
+  return (
+    <div className="space-y-6">
+      {/* Barra de Funcionario Autenticado */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[var(--acento)] text-white flex items-center justify-center font-bold text-sm shadow-xs">
+            {usuario.nombre.substring(0, 2).toUpperCase()}
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <strong className="text-sm font-bold text-slate-900">{usuario.nombre}</strong>
+              <span className="text-[10px] font-mono bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold border border-emerald-200">
+                Funcionario Activo
+              </span>
+            </div>
+            <p className="text-xs text-slate-500">
+              {usuario.cargo} · {usuario.email}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <ExportadorDatos reportes={filtrados} onNotify={onNotify} />
+
+          <button
+            type="button"
+            onClick={onRefresh}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Refrescar</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold transition"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Cerrar Sesión</span>
+          </button>
+        </div>
+      </div>
+
+      {/* KPIs de Reportes de la Comunidad */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+            Reportes Comunitarios
+          </span>
+          <strong className="text-2xl font-black text-slate-900 mt-1 block">
+            {reportes.length}
+          </strong>
+          <span className="text-[11px] text-slate-400">Total recibidos en manglares</span>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+          <span className="text-[10px] font-bold text-amber-600 uppercase tracking-wider block">
+            Pendientes / Recibidos
+          </span>
+          <strong className="text-2xl font-black text-amber-700 mt-1 block">
+            {pendientes}
+          </strong>
+          <span className="text-[11px] text-slate-400">Requieren evaluación inicial</span>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+          <span className="text-[10px] font-bold text-red-600 uppercase tracking-wider block">
+            Prioridad Alta
+          </span>
+          <strong className="text-2xl font-black text-red-700 mt-1 block">
+            {prioridadAlta}
+          </strong>
+          <span className="text-[11px] text-slate-400">Afectaciones críticas en zona núcleo</span>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+          <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider block">
+            Validados / En Proceso
+          </span>
+          <strong className="text-2xl font-black text-emerald-700 mt-1 block">
+            {validados}
+          </strong>
+          <span className="text-[11px] text-slate-400">Con expediente técnico abierto</span>
+        </div>
+      </div>
+
+      {/* Barra de Filtros y Búsqueda */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+            <Filter className="w-4 h-4 text-[var(--acento)]" />
+            Filtros de Inspección C.R.A.:
+          </span>
+          <span className="text-xs text-slate-500">
+            Mostrando <b>{filtrados.length}</b> de <b>{reportes.length}</b> reportes
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          {/* Búsqueda por texto */}
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-3" />
+            <input
+              type="text"
+              value={busquedaTexto}
+              onChange={(e) => setBusquedaTexto(e.target.value)}
+              placeholder="Buscar por tipo, guardián..."
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[var(--acento)]"
+            />
+          </div>
+
+          {/* Filtro Sector */}
+          <select
+            value={filtroSector}
+            onChange={(e) => setFiltroSector(e.target.value)}
+            className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:bg-white focus:outline-none"
+          >
+            <option value="">Todos los sectores costeros</option>
+            {sectores.map((s) => (
+              <option key={s.zona} value={s.sector}>
+                {s.sector}
+              </option>
+            ))}
+          </select>
+
+          {/* Filtro Prioridad */}
+          <select
+            value={filtroPrioridad}
+            onChange={(e) => setFiltroPrioridad(e.target.value)}
+            className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:bg-white focus:outline-none"
+          >
+            <option value="">Todas las prioridades</option>
+            <option value="ALTA">Prioridad ALTA</option>
+            <option value="MEDIA">Prioridad MEDIA</option>
+            <option value="REVISION">Prioridad REVISIÓN</option>
+          </select>
+
+          {/* Filtro Estado */}
+          <select
+            value={filtroEstado}
+            onChange={(e) => setFiltroEstado(e.target.value)}
+            className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:bg-white focus:outline-none"
+          >
+            <option value="">Todos los estados</option>
+            {ESTADOS_BACKEND.map((e) => (
+              <option key={e.value} value={e.value}>
+                {e.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* BANDEJA DE REPORTES CIUDADANOS (LISTA INTERACTIVA) */}
+      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+        <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+            <ClipboardCheck className="w-4 h-4 text-[var(--acento)]" />
+            <span>Bandeja de Reportes Ambientales Comunitarios</span>
+          </h3>
+          <span className="text-[11px] text-slate-500 font-medium">
+            Resolución C.R.A. 1263 / 2018
+          </span>
+        </div>
+
+        {filtrados.length === 0 ? (
+          <div className="p-8 text-center text-slate-400 space-y-2">
+            <Search className="w-8 h-8 mx-auto text-slate-300" />
+            <p className="text-sm font-semibold">No se encontraron reportes con los filtros seleccionados.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setFiltroSector('');
+                setFiltroPrioridad('');
+                setFiltroEstado('');
+                setBusquedaTexto('');
+              }}
+              className="text-xs text-[var(--acento)] font-bold hover:underline"
+            >
+              Limpiar todos los filtros
+            </button>
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {filtrados.map((rep) => {
+              const codExp = formatCodigoExpediente(rep.local_id, rep.remote_id);
+              const isUpdating = actualizandoEstadoId === String(rep.local_id);
+
+              return (
+                <div
+                  key={rep.local_id}
+                  className="p-4 hover:bg-slate-50/80 transition flex flex-col md:flex-row md:items-center justify-between gap-4"
+                >
+                  {/* Info Principal del Reporte */}
+                  <div className="flex items-start gap-3 flex-1">
+                    {/* Miniatura Foto o Placeholder */}
+                    <div className="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
+                      {rep.foto_data_url ? (
+                        <img
+                          src={rep.foto_data_url}
+                          alt="Evidencia"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <Leaf className="w-6 h-6 text-slate-400" />
+                      )}
+                    </div>
+
+                    {/* Textos y Etiquetas */}
+                    <div className="space-y-1 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono text-xs font-bold text-slate-900">
+                          {codExp}
+                        </span>
+                        <span className="text-xs font-bold text-slate-800">
+                          {rep.tipo}
+                        </span>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            rep.prioridad === 'ALTA'
+                              ? 'bg-red-100 text-red-800'
+                              : rep.prioridad === 'MEDIA'
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-emerald-100 text-emerald-800'
+                          }`}
+                        >
+                          {rep.prioridad}
+                        </span>
+                      </div>
+
+                      <div className="text-xs text-slate-600 flex items-center gap-2 flex-wrap">
+                        <span className="font-medium text-slate-700">{rep.perfil}</span>
+                        <span>·</span>
+                        <span>{rep.sector}</span>
+                        <span>·</span>
+                        <span className="font-mono text-slate-500">
+                          {formatCoordBrand(rep.lat, rep.lon)} (±{rep.accuracy}m)
+                        </span>
+                      </div>
+
+                      {rep.descripcion && (
+                        <p className="text-xs text-slate-500 line-clamp-1 italic">
+                          "{rep.descripcion}"
+                        </p>
+                      )}
+
+                      {/* IA Diagnostic badge */}
+                      <div className="flex items-center gap-2 pt-0.5">
+                        <span className="text-[10px] text-cyan-900 bg-cyan-50 border border-cyan-100 px-2 py-0.5 rounded-md font-medium">
+                          IA Score: {rep.ia_confidence_score}/100 · {rep.ia_detalle || 'Inspeccionado'}
+                        </span>
+                        <span className="text-[10px] text-slate-400">
+                          {formatFechaBrand(rep.created_at)}
+                        </span>
                       </div>
                     </div>
+                  </div>
 
-                    <div className="cuerpo-chico font-bold text-[var(--tinta)]">
-                      {r.tipo} · {r.sector}
-                    </div>
-                    <div className="coordenada text-[var(--tinta-suave)]">
-                      {formatCoordBrand(r.lat, r.lon)} · {formatFechaBrand(r.created_at)}
-                    </div>
-                    <p className="cuerpo-chico text-[var(--tinta-suave)] line-clamp-2">
-                      {r.descripcion}
-                    </p>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  {/* Acciones y Selector de Estado C.R.A. */}
+                  <div className="flex items-center gap-2 self-end md:self-center shrink-0">
+                    <div className="flex flex-col items-end">
+                      <label htmlFor={`estado-${rep.local_id}`} className="sr-only">
+                        Estado C.R.A.
+                      </label>
                       <select
-                        value={
-                          ESTADOS_BACKEND.some((e) => e.value === r.estado_cra)
-                            ? r.estado_cra
-                            : 'recibido'
-                        }
-                        onChange={(e) => cambiarEstado(r, e.target.value)}
-                        className="min-h-[40px] bg-[var(--superficie)] border border-[var(--borde)] rounded-[6px] px-2.5 text-xs font-bold text-[var(--tinta)]"
+                        id={`estado-${rep.local_id}`}
+                        value={rep.estado_cra}
+                        disabled={isUpdating}
+                        onChange={(e) => cambiarEstado(rep, e.target.value)}
+                        className={`text-xs font-bold rounded-lg px-2.5 py-1.5 border transition cursor-pointer ${
+                          rep.estado_cra === 'validado'
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                            : rep.estado_cra === 'en_inspeccion'
+                            ? 'bg-amber-50 text-amber-800 border-amber-300'
+                            : rep.estado_cra === 'atendido'
+                            ? 'bg-blue-50 text-blue-800 border-blue-300'
+                            : rep.estado_cra === 'descartado'
+                            ? 'bg-slate-100 text-slate-600 border-slate-300'
+                            : 'bg-red-50 text-red-800 border-red-300'
+                        }`}
                       >
                         {ESTADOS_BACKEND.map((est) => (
                           <option key={est.value} value={est.value}>
@@ -247,38 +658,47 @@ export default function TableroCRA({
                           </option>
                         ))}
                       </select>
-
-                      <button
-                        type="button"
-                        onClick={() => setModalRep(r)}
-                        className="min-h-[40px] inline-flex items-center gap-1.5 bg-[var(--superficie)] border border-[var(--borde)] hover:border-[var(--acento)] text-[var(--tinta)] px-3 rounded-[6px] text-xs font-bold cursor-pointer"
-                      >
-                        <Eye className="w-4 h-4 text-[var(--acento)]" strokeWidth={2} />
-                        Ver expediente
-                      </button>
+                      {isUpdating && (
+                        <span className="text-[10px] text-slate-400 mt-0.5">Guardando...</span>
+                      )}
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setModalRep(rep)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--acento)] hover:bg-emerald-800 text-white text-xs font-semibold transition shadow-xs cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>Ver Expediente</span>
+                    </button>
                   </div>
-                );
-              })
-            )}
+                </div>
+              );
+            })}
           </div>
-        </div>
+        )}
       </div>
 
-      {/* Checklist Resolución 1263 */}
-      <div className="bg-[var(--superficie)] border border-[var(--borde)] rounded-[12px] p-4 sm:p-5">
-        <h3 className="titulo-2 text-[var(--tinta)] flex items-center gap-2 mb-3">
-          <ClipboardCheck className="w-5 h-5 text-[var(--acento)]" strokeWidth={2} />
-          Lista de chequeo normativa (Resolución 1263 de 2018)
+      {/* Lista de Chequeo Oficial C.R.A. (Resolución 1263 / 2018) */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3">
+        <h3 className="titulo-2 text-slate-900 text-base flex items-center gap-2">
+          <ShieldAlert className="w-5 h-5 text-[var(--acento)]" />
+          <span>Protocolos de Verificación de Campo (Resolución C.R.A. 1263 de 2018)</span>
         </h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <p className="cuerpo-chico text-slate-600 text-xs">
+          Criterios obligatorios para la apertura formal de expedientes sancionatorios ambientales.
+        </p>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
           {Object.entries(checklists).map(([titulo, items]) => (
             <div
               key={titulo}
-              className="bg-[var(--fondo)] border border-[var(--borde)] rounded-[12px] p-3.5"
+              className="bg-slate-50 border border-slate-200 rounded-xl p-3"
             >
-              <h4 className="etiqueta uppercase text-[var(--acento)] mb-2">{titulo}</h4>
-              <ul className="list-disc pl-4 space-y-1 cuerpo-chico text-[var(--tinta-suave)]">
+              <h4 className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 mb-1.5">
+                {titulo}
+              </h4>
+              <ul className="list-disc pl-4 space-y-1 text-xs text-slate-600">
                 {items.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
@@ -288,101 +708,156 @@ export default function TableroCRA({
         </div>
       </div>
 
-      {/* Modal detalle */}
+      {/* MODAL DETALLE DE EXPEDIENTE OFICIAL */}
       {modalRep && (
         <div
-          className="fixed inset-0 bg-[#10293a]/70 grid place-items-center p-4 z-50"
+          className="fixed inset-0 bg-[#10293a]/70 backdrop-blur-xs grid place-items-center p-3 sm:p-4 z-50 overflow-y-auto"
           role="dialog"
           aria-modal="true"
         >
           <div
-            className="bg-[var(--superficie)] border border-[var(--borde)] rounded-[12px] max-w-lg w-full max-h-[90vh] overflow-y-auto"
-            style={{ boxShadow: 'var(--sombra-hoja)' }}
+            className="bg-white border border-slate-200 rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl my-auto"
           >
-            <div className="flex items-center justify-between p-4 border-b border-[var(--borde)]">
+            {/* Header del Modal */}
+            <div className="flex items-center justify-between p-4 border-b border-slate-200 sticky top-0 bg-white z-10">
               <div>
-                <span className="codigo text-[var(--acento)] font-bold block">
+                <span className="font-mono text-xs font-bold text-[var(--acento)] block">
                   {formatCodigoExpediente(modalRep.local_id, modalRep.remote_id)}
                 </span>
-                <h3 className="titulo-2 text-[var(--tinta)]">
+                <h3 className="font-bold text-slate-900 text-base">
                   {modalRep.tipo} · {modalRep.sector}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setModalRep(null)}
-                className="text-[var(--tinta-suave)] hover:text-[var(--tinta)] cursor-pointer"
+                className="text-slate-400 hover:text-slate-700 p-1 rounded-lg cursor-pointer"
               >
                 <X className="w-5 h-5" strokeWidth={2} />
               </button>
             </div>
-            <div className="p-4 cuerpo-chico space-y-2.5">
+
+            {/* Contenido del Expediente */}
+            <div className="p-4 sm:p-5 space-y-3.5 text-xs text-slate-700">
+              {/* Fotografía de Evidencia con Símbolo Oficial C.R.A. */}
               {modalRep.foto_data_url ? (
-                <div className="relative">
+                <div className="relative rounded-xl overflow-hidden border border-slate-200 max-h-64 bg-slate-900">
                   <img
                     src={modalRep.foto_data_url}
-                    alt="Evidencia"
-                    className="w-full max-h-60 object-cover rounded-[6px]"
+                    alt="Evidencia fotográfica"
+                    className="w-full h-auto max-h-64 object-cover"
                   />
                   <img
                     src="/hackaton/brand/logos/vigia-simbolo-blanco.svg"
-                    alt=""
-                    className="w-7 h-7 absolute top-2.5 right-2.5 opacity-85"
+                    alt="Sello Vigía Manglar"
+                    className="w-8 h-8 absolute top-3 right-3 opacity-90 drop-shadow-md"
                   />
+                  <div className="absolute bottom-2 left-2 bg-black/60 backdrop-blur-xs text-white text-[10px] px-2 py-0.5 rounded-md font-mono">
+                    {formatCoordBrand(modalRep.lat, modalRep.lon)} · ±{modalRep.accuracy}m
+                  </div>
                 </div>
               ) : (
-                <p className="text-[var(--tinta-suave)]">Sin fotografía adjunta.</p>
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center text-slate-400 text-xs">
+                  Sin fotografía adjunta en el reporte.
+                </div>
               )}
+
+              {/* Datos de Radicación */}
+              <div className="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-100 text-xs">
+                <div>
+                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block font-medium">
+                    Guardián Ciudadano
+                  </span>
+                  <strong className="text-slate-900 font-bold">{modalRep.perfil}</strong>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block font-medium">
+                    Fecha y Hora
+                  </span>
+                  <strong className="text-slate-900 font-bold">
+                    {formatFechaBrand(modalRep.created_at)}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block font-medium">
+                    Prioridad Asignada
+                  </span>
+                  <span
+                    className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      modalRep.prioridad === 'ALTA'
+                        ? 'bg-red-100 text-red-800'
+                        : modalRep.prioridad === 'MEDIA'
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-emerald-100 text-emerald-800'
+                    }`}
+                  >
+                    {modalRep.prioridad}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block font-medium">
+                    Dentro de Manglar
+                  </span>
+                  <strong className="text-slate-900 font-bold">
+                    {modalRep.dentro_manglar ? 'Confirmado en zona' : 'Zona perimetral'}
+                  </strong>
+                </div>
+              </div>
+
+              {/* Diagnóstico IA DeepSeek */}
+              <div className="bg-cyan-50/70 border border-cyan-200 p-3 rounded-xl">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-900 block mb-0.5">
+                  Evaluación IA DeepSeek (Confianza: {modalRep.ia_confidence_score}/100)
+                </span>
+                <p className="text-cyan-950 font-medium">{modalRep.ia_detalle}</p>
+              </div>
+
+              {/* Descripción del Ciudadano */}
               <div>
-                <strong>Guardián:</strong> {modalRep.perfil}
+                <strong className="text-slate-900 block mb-1">Descripción del Ciudadano:</strong>
+                <p className="bg-slate-50 border border-slate-100 p-3 rounded-xl text-slate-700 italic">
+                  {modalRep.descripcion || 'Sin descripción adicional proporcionada.'}
+                </p>
               </div>
-              <div className="coordenada">
-                <strong>Fecha:</strong> {formatFechaBrand(modalRep.created_at)}
-              </div>
-              <div className="coordenada">
-                <strong>Ubicación:</strong> {formatCoordBrand(modalRep.lat, modalRep.lon)} (±
-                {modalRep.accuracy} m)
-              </div>
-              <div>
-                <strong>Validación IA:</strong> {modalRep.ia_confidence_score}/100 (
-                {modalRep.ia_detalle})
-              </div>
-              <div>
-                <strong>Descripción:</strong>
-                <p className="mt-1 text-[var(--tinta-suave)]">{modalRep.descripcion}</p>
-              </div>
-              <div className="flex flex-wrap gap-2 pt-3">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await cambiarEstado(modalRep, 'validado');
-                    setModalRep(null);
-                  }}
-                  className="min-h-[48px] inline-flex items-center gap-1.5 bg-[var(--acento)] text-[var(--sobre-acento)] font-bold px-4 rounded-[12px] cursor-pointer"
-                >
-                  <CheckCircle2 className="w-5 h-5" strokeWidth={2} />
-                  Validar
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await cambiarEstado(modalRep, 'en_inspeccion');
-                    setModalRep(null);
-                  }}
-                  className="min-h-[48px] bg-[var(--prioridad-media-fondo)] text-[var(--prioridad-media)] font-bold px-4 rounded-[12px] cursor-pointer"
-                >
-                  En revisión
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await cambiarEstado(modalRep, 'descartado');
-                    setModalRep(null);
-                  }}
-                  className="min-h-[48px] border border-[var(--borde)] text-[var(--tinta)] font-bold px-4 rounded-[12px] cursor-pointer"
-                >
-                  Descartar
-                </button>
+
+              {/* Botones de Cambio Rápido de Estado Institucional */}
+              <div className="pt-2 border-t border-slate-200">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-2">
+                  Resolución del Expediente:
+                </span>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await cambiarEstado(modalRep, 'validado');
+                      setModalRep(null);
+                    }}
+                    className="min-h-[42px] inline-flex items-center justify-center gap-1.5 bg-[var(--acento)] hover:bg-emerald-800 text-white font-bold rounded-xl text-xs transition cursor-pointer shadow-xs"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Validar</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await cambiarEstado(modalRep, 'en_inspeccion');
+                      setModalRep(null);
+                    }}
+                    className="min-h-[42px] bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold rounded-xl text-xs transition cursor-pointer"
+                  >
+                    <span>En Revisión</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await cambiarEstado(modalRep, 'descartado');
+                      setModalRep(null);
+                    }}
+                    className="min-h-[42px] bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-bold rounded-xl text-xs transition cursor-pointer"
+                  >
+                    <span>Descartar</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>

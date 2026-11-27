@@ -7,11 +7,14 @@ import {
   Award,
   Camera,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Leaf,
   LocateFixed,
   MapPin,
   Save,
+  Trash2,
 } from 'lucide-react';
 import { evaluarUbicacionOffline, formatCoordBrand } from '@/lib/geo';
 import { guardarReporteLocal } from '@/lib/indexeddb';
@@ -20,21 +23,34 @@ import type { EvaluacionEspacial, ReporteCiudadano, SectorResumen } from '@/lib/
 const MapaManglar = dynamic(() => import('./MapaManglar'), {
   ssr: false,
   loading: () => (
-    <div className="h-60 w-full rounded-[12px] border border-[var(--borde)] bg-[var(--fondo)] grid place-items-center text-sm text-[var(--tinta-suave)]">
-      Cargando mapa...
+    <div className="h-56 w-full rounded-[12px] border border-[var(--borde)] bg-[var(--fondo)] grid place-items-center text-sm text-[var(--tinta-suave)]">
+      Cargando visor de manglar...
     </div>
   ),
 });
 
 interface FormularioReporteProps {
   sectores: SectorResumen[];
-  manglarGeo: GeoJSON.GeoJsonObject | null;
-  riesgoGeo: GeoJSON.GeoJsonObject | null;
-  totalReportes: number;
-  reportes: ReporteCiudadano[];
-  onSaved: (reporte: ReporteCiudadano) => Promise<void>;
-  onNotify: (msg: string, variant?: 'ok' | 'warn' | 'err') => void;
+  manglarGeo?: GeoJSON.GeoJsonObject | null;
+  riesgoGeo?: GeoJSON.GeoJsonObject | null;
+  totalReportes?: number;
+  reportes?: ReporteCiudadano[];
+  reglasCra?: unknown;
+  onSaved?: (reporte: ReporteCiudadano) => Promise<void> | void;
+  onReporteCreado?: () => Promise<void> | void;
+  onReporteGuardado?: () => Promise<void> | void;
+  onNotify?: (msg: string, variant?: 'ok' | 'warn' | 'err') => void;
 }
+
+const CATEGORIAS_RAPIDAS = [
+  { id: 'Tala', label: 'Tala de mangle' },
+  { id: 'Basura', label: 'Basura / Residuos' },
+  { id: 'Relleno', label: 'Relleno o escombros' },
+  { id: 'Quema', label: 'Quema / Conato' },
+  { id: 'Agua sucia', label: 'Contaminación hídrica' },
+  { id: 'Taponamiento de caño', label: 'Caño taponado' },
+  { id: 'Monitoreo positivo', label: 'Avistamiento positivo' },
+];
 
 function compressImage(file: File, maxW: number, quality: number): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -67,23 +83,29 @@ function simpleHash(str: string): string {
 
 export default function FormularioReporte({
   sectores,
-  manglarGeo,
-  riesgoGeo,
-  totalReportes,
-  reportes,
+  manglarGeo = null,
+  riesgoGeo = null,
+  totalReportes = 0,
+  reportes = [],
   onSaved,
-  onNotify,
+  onReporteCreado,
+  onReporteGuardado,
+  onNotify = () => {},
 }: FormularioReporteProps) {
   const [coords, setCoords] = useState<{ lat: number; lon: number; accuracy: number } | null>(null);
   const [evalEsp, setEvalEsp] = useState<EvaluacionEspacial | null>(null);
   const [gpsStatus, setGpsStatus] = useState('Sin ubicación');
+  const [buscandoGps, setBuscandoGps] = useState(false);
+  const [mostrarMapa, setMostrarMapa] = useState(false);
+
   const [tipo, setTipo] = useState('Tala');
   const [perfil, setPerfil] = useState('Pescador / Comunidad local');
   const [descripcion, setDescripcion] = useState('');
   const [fotoDataUrl, setFotoDataUrl] = useState<string | null>(null);
   const [fotoHash, setFotoHash] = useState<string | null>(null);
   const [iaScore, setIaScore] = useState<number | null>(null);
-  const [iaDetalle, setIaDetalle] = useState('Sin foto adjunta');
+  const [iaDetalle, setIaDetalle] = useState('');
+  const [enviando, setEnviando] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const aplicarCoordenadas = (lat: number, lon: number, accuracy: number) => {
@@ -102,25 +124,28 @@ export default function FormularioReporte({
       riesgoGeojson: riesgoGeo as never,
     });
     setEvalEsp(res);
-    setGpsStatus(`Confiabilidad ${res.confiabilidad_gps}`);
+    setGpsStatus(`±${next.accuracy}m · ${res.sector}`);
   };
 
   const capturarGPS = () => {
     if (!navigator.geolocation) {
-      onNotify('Tu navegador no soporta geolocalización. Marca el lugar en el mapa.', 'err');
+      onNotify('Tu navegador no soporta geolocalización. Elige un sector o marca el mapa.', 'err');
       return;
     }
-    setGpsStatus('Buscando señal...');
+    setBuscandoGps(true);
+    setGpsStatus('Buscando satélites GNSS...');
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        setBuscandoGps(false);
         aplicarCoordenadas(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
-        onNotify('Ubicación marcada.');
+        onNotify('Ubicación capturada con éxito.');
       },
       () => {
+        setBuscandoGps(false);
         setGpsStatus('Sin señal GPS');
-        onNotify('No se pudo obtener GPS. Selecciona un sector o arrastra el pin en el mapa.', 'warn');
+        onNotify('No se pudo obtener GPS directo. Selecciona un sector para continuar.', 'warn');
       },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
     );
   };
 
@@ -135,63 +160,70 @@ export default function FormularioReporte({
       const img = new Image();
       img.onload = () => {
         const ratio = img.width / (img.height || 1);
-        let score = 88;
-        let msg = 'Foto clara y lista para revisión.';
+        let score = 92;
+        let msg = 'Foto nítida y apta para inspección C.R.A.';
         if (img.width < 320 || img.height < 240) {
-          score = 42;
-          msg = 'Resolución baja. Toma una foto más nítida si puedes.';
+          score = 45;
+          msg = 'Resolución baja. Toma una foto más cercana si es posible.';
         } else if (ratio < 0.5 || ratio > 2.4) {
-          score = 55;
-          msg = 'Formato inusual (posible captura de pantalla).';
+          score = 60;
+          msg = 'Formato panorámico o captura de pantalla.';
         }
         setIaScore(score);
         setIaDetalle(msg);
       };
       img.src = dataUrl;
     } catch {
-      onNotify('La foto no se pudo cargar. Inténtalo de nuevo o envía el reporte sin foto.', 'err');
+      onNotify('No se pudo procesar la foto. Puedes enviar el reporte sin imagen.', 'err');
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!coords) {
-      onNotify('Marca el lugar en el mapa o captura tu GPS antes de enviar.', 'warn');
+      onNotify('Por favor captura tu ubicación GPS o elige un sector antes de enviar.', 'warn');
       return;
     }
 
-    const reporte: ReporteCiudadano = {
-      local_id: `rep_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      created_at: new Date().toISOString(),
-      tipo,
-      perfil,
-      descripcion: descripcion.trim(),
-      lat: coords.lat,
-      lon: coords.lon,
-      accuracy: coords.accuracy,
-      sector: evalEsp?.sector || 'Atlántico',
-      prioridad: evalEsp?.prioridad || 'MEDIA',
-      dentro_manglar: evalEsp?.dentro_manglar || false,
-      confiabilidad_gps: evalEsp?.confiabilidad_gps || 'MEDIA',
-      foto_data_url: fotoDataUrl,
-      foto_hash: fotoHash,
-      ia_confidence_score: iaScore ?? 75,
-      ia_detalle: iaDetalle,
-      estado_cra: 'recibido',
-      sync_status: 'pendiente',
-    };
+    setEnviando(true);
+    try {
+      const reporte: ReporteCiudadano = {
+        local_id: `rep_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        created_at: new Date().toISOString(),
+        tipo,
+        perfil,
+        descripcion: descripcion.trim(),
+        lat: coords.lat,
+        lon: coords.lon,
+        accuracy: coords.accuracy,
+        sector: evalEsp?.sector || 'Atlántico',
+        prioridad: evalEsp?.prioridad || 'MEDIA',
+        dentro_manglar: evalEsp?.dentro_manglar || false,
+        confiabilidad_gps: evalEsp?.confiabilidad_gps || 'MEDIA',
+        foto_data_url: fotoDataUrl,
+        foto_hash: fotoHash,
+        ia_confidence_score: iaScore ?? 80,
+        ia_detalle: iaDetalle || 'Foto en inspección',
+        estado_cra: 'recibido',
+        sync_status: 'pendiente',
+      };
 
-    await guardarReporteLocal(reporte);
-    await onSaved(reporte);
+      await guardarReporteLocal(reporte);
+      if (onSaved) await onSaved(reporte);
+      if (onReporteCreado) await onReporteCreado();
+      if (onReporteGuardado) await onReporteGuardado();
 
-    setDescripcion('');
-    setFotoDataUrl(null);
-    setIaScore(null);
-    const msg = navigator.onLine
-      ? 'Reporte enviado. Un guardián validador lo revisará en las próximas horas.'
-      : 'Sin internet. Guardamos tu reporte y lo enviamos cuando vuelva la señal.';
-    setFeedback(msg);
-    onNotify(msg);
+      setDescripcion('');
+      setFotoDataUrl(null);
+      setIaScore(null);
+      const msg = navigator.onLine
+        ? 'Reporte enviado. Un guardián validador lo revisará en las próximas horas.'
+        : 'Sin internet. Guardamos tu reporte y lo enviamos cuando vuelva la señal.';
+      setFeedback(msg);
+      onNotify(msg);
+    } finally {
+      setEnviando(false);
+    }
   };
 
   const insignias: string[] = [];
@@ -202,27 +234,134 @@ export default function FormularioReporte({
   if (totalReportes >= 5) insignias.push('Guardián mangle');
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      {/* Paso 1: Marca el lugar */}
-      <div className="bg-[var(--superficie)] border border-[var(--borde)] rounded-[12px] p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-[var(--borde)]">
+    <form onSubmit={handleSubmit} className="space-y-4 max-w-4xl mx-auto pb-6">
+      {/* Tarjeta 1: Evidencia Fotográfica y Categoría Rápida */}
+      <div className="bg-[var(--superficie)] border border-[var(--borde)] rounded-[16px] p-4 sm:p-6 shadow-sm">
+        <div className="flex items-center justify-between pb-3 mb-4 border-b border-[var(--borde)]">
           <h2 className="titulo-2 text-[var(--tinta)] flex items-center gap-2">
-            <MapPin className="w-5 h-5 text-[var(--acento)]" strokeWidth={2} />
-            1. Marca el lugar
+            <Camera className="w-5 h-5 text-[var(--acento)]" strokeWidth={2} />
+            1. Evidencia fotográfica
           </h2>
-          <span className="etiqueta px-3 py-1 rounded-full bg-[var(--fondo)] text-[var(--tinta-suave)] border border-[var(--borde)]">
-            {gpsStatus}
-          </span>
+          <span className="etiqueta text-[var(--tinta-suave)] uppercase text-xs">Paso 1 de 3</span>
         </div>
 
-        <div className="flex flex-wrap gap-2 mb-4">
+        {/* Botón táctil grande de cámara */}
+        {!fotoDataUrl ? (
+          <label className="flex flex-col items-center justify-center gap-2 p-6 border-2 border-dashed border-[var(--acento)]/60 hover:border-[var(--acento)] bg-[var(--fondo)] rounded-[14px] cursor-pointer transition text-center min-h-[110px]">
+            <div className="w-12 h-12 rounded-full bg-[var(--acento)]/15 text-[var(--acento)] flex items-center justify-center">
+              <Camera className="w-6 h-6" strokeWidth={2} />
+            </div>
+            <div>
+              <strong className="cuerpo block text-[var(--tinta)] font-bold">
+                Toma la foto del hallazgo
+              </strong>
+              <small className="cuerpo-chico text-[var(--tinta-suave)] block mt-0.5">
+                Abre la cámara del celular o selecciona evidencia
+              </small>
+            </div>
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handleFoto}
+              className="hidden"
+            />
+          </label>
+        ) : (
+          <div className="relative bg-[var(--fondo)] border border-[var(--borde)] rounded-[14px] p-3 flex flex-col sm:flex-row gap-3 items-center">
+            <div className="relative w-full sm:w-44 h-36 rounded-[10px] overflow-hidden bg-black shrink-0">
+              <img
+                src={fotoDataUrl}
+                alt="Evidencia manglar"
+                className="w-full h-full object-cover"
+              />
+              <img
+                src="/hackaton/brand/logos/vigia-simbolo-blanco.svg"
+                alt=""
+                className="w-6 h-6 absolute top-2 right-2 opacity-85"
+              />
+            </div>
+            <div className="flex-1 w-full flex flex-col justify-between h-full py-1">
+              <div>
+                <span className="etiqueta inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#163a2c] text-[#3ccbbe] text-xs font-bold mb-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Foto verificada
+                </span>
+                <p className="cuerpo-chico text-[var(--tinta)] font-medium">
+                  {iaDetalle} ({iaScore}/100)
+                </p>
+              </div>
+              <div className="flex gap-2 mt-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFotoDataUrl(null);
+                    setFotoHash(null);
+                    setIaScore(null);
+                  }}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 text-xs font-bold text-[var(--mangle-rojo)] bg-red-500/10 hover:bg-red-500/20 px-3 py-1.5 rounded-[10px] transition cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" /> Cambiar foto
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Chips de selección rápida de qué ves */}
+        <div className="mt-5">
+          <label className="etiqueta block text-[var(--tinta)] uppercase mb-2">
+            ¿Qué ves en el sitio? (Toca una opción)
+          </label>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {CATEGORIAS_RAPIDAS.map((c) => {
+              const active = tipo === c.id;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setTipo(c.id)}
+                  className={`min-h-[46px] px-3 py-2 rounded-[12px] text-xs font-bold text-left border transition flex items-center gap-2 cursor-pointer ${
+                    active
+                      ? 'bg-[var(--cienaga)] text-[var(--mangle-negro)] border-[var(--cienaga)] shadow-sm'
+                      : 'bg-[var(--fondo)] text-[var(--tinta)] border-[var(--borde)] hover:border-[var(--acento)]/50'
+                  }`}
+                >
+                  <span
+                    className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                      active ? 'bg-[var(--mangle-negro)]' : 'bg-[var(--tinta-suave)]'
+                    }`}
+                  />
+                  <span className="truncate">{c.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Tarjeta 2: Ubicación GNSS / Cruce Espacial */}
+      <div className="bg-[var(--superficie)] border border-[var(--borde)] rounded-[16px] p-4 sm:p-6 shadow-sm">
+        <div className="flex items-center justify-between pb-3 mb-4 border-b border-[var(--borde)]">
+          <h2 className="titulo-2 text-[var(--tinta)] flex items-center gap-2">
+            <MapPin className="w-5 h-5 text-[var(--acento)]" strokeWidth={2} />
+            2. Ubicación del manglar
+          </h2>
+          <span className="etiqueta text-[var(--tinta-suave)] uppercase text-xs">Paso 2 de 3</span>
+        </div>
+
+        {/* Botón táctil grande de captura GPS */}
+        <div className="flex flex-col sm:flex-row gap-2.5 mb-4">
           <button
             type="button"
             onClick={capturarGPS}
-            className="min-h-[48px] inline-flex items-center gap-2 bg-[var(--acento)] hover:opacity-95 text-[var(--sobre-acento)] font-bold text-sm px-4 rounded-[12px] transition cursor-pointer"
+            disabled={buscandoGps}
+            className="flex-1 min-h-[50px] inline-flex items-center justify-center gap-2 bg-[var(--acento)] hover:opacity-95 text-[var(--sobre-acento)] font-bold text-sm sm:text-base px-5 rounded-[12px] transition cursor-pointer shadow-sm disabled:opacity-75"
           >
-            <LocateFixed className="w-5 h-5" strokeWidth={2} />
-            Capturar ubicación
+            <LocateFixed
+              className={`w-5 h-5 ${buscandoGps ? 'animate-spin' : ''}`}
+              strokeWidth={2}
+            />
+            {buscandoGps ? 'Buscando satélites...' : 'Capturar mi ubicación GPS'}
           </button>
 
           <select
@@ -231,10 +370,10 @@ export default function FormularioReporte({
               const s = sectores[Number(e.target.value)];
               if (s) aplicarCoordenadas(s.centro_wgs84.lat, s.centro_wgs84.lon, 8);
             }}
-            className="min-h-[48px] bg-[var(--superficie)] border border-[var(--borde)] rounded-[12px] px-3 text-sm text-[var(--tinta)]"
+            className="min-h-[50px] bg-[var(--fondo)] border border-[var(--borde)] rounded-[12px] px-3.5 text-xs sm:text-sm text-[var(--tinta)] font-medium cursor-pointer"
             defaultValue=""
           >
-            <option value="">Elegir sector para prueba...</option>
+            <option value="">O elige un sector demo...</option>
             {sectores.map((s, idx) => (
               <option key={s.zona} value={String(idx)}>
                 {s.sector}
@@ -243,187 +382,140 @@ export default function FormularioReporte({
           </select>
         </div>
 
-        <div className="bg-[var(--fondo)] border border-[var(--borde)] rounded-[12px] p-3 mb-4 flex flex-wrap items-center justify-between gap-2">
+        {/* Resumen de coordenada capturada */}
+        <div className="bg-[var(--fondo)] border border-[var(--borde)] rounded-[14px] p-3.5 mb-3 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <small className="etiqueta block text-[var(--tinta-suave)] uppercase">Coordenada</small>
-            <span className="coordenada font-semibold text-[var(--tinta)]">
-              {coords ? formatCoordBrand(coords.lat, coords.lon) : 'Sin coordenadas'}
+            <small className="etiqueta block text-[var(--tinta-suave)] uppercase text-[10px]">
+              Coordenada
+            </small>
+            <span className="coordenada text-xs sm:text-sm font-bold text-[var(--tinta)]">
+              {coords ? formatCoordBrand(coords.lat, coords.lon) : 'Pendiente de captura'}
             </span>
           </div>
-          <div>
-            <small className="etiqueta block text-[var(--tinta-suave)] uppercase">Precisión</small>
-            <span className="coordenada font-semibold text-[var(--tinta)]">
-              {coords ? `±${coords.accuracy} m` : '—'}
-            </span>
-          </div>
-        </div>
 
-        <div className="bg-[var(--fondo)] border border-[var(--borde)] rounded-[12px] p-3 mb-4">
-          {evalEsp ? (
-            <div className="space-y-1.5">
-              <div className="cuerpo-chico font-bold text-[var(--tinta)]">{evalEsp.sector}</div>
-              <div className="flex items-center gap-2 flex-wrap">
-                {evalEsp.prioridad === 'ALTA' ? (
-                  <span className="etiqueta inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[var(--prioridad-alta-fondo)] text-[var(--prioridad-alta)]">
-                    <AlertTriangle className="w-4 h-4" strokeWidth={2} />
-                    Prioridad Alta
-                  </span>
-                ) : evalEsp.prioridad === 'MEDIA' ? (
-                  <span className="etiqueta inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[var(--prioridad-media-fondo)] text-[var(--prioridad-media)]">
-                    <Clock className="w-4 h-4" strokeWidth={2} />
-                    Prioridad Media
-                  </span>
-                ) : (
-                  <span className="etiqueta inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[var(--prioridad-baja-fondo)] text-[var(--prioridad-baja)]">
-                    <Leaf className="w-4 h-4" strokeWidth={2} />
-                    Prioridad Baja
-                  </span>
-                )}
-                <span className="cuerpo-chico text-[var(--tinta-suave)]">
-                  {evalEsp.etiqueta_zona}
+          {evalEsp && (
+            <div className="flex items-center gap-2">
+              {evalEsp.prioridad === 'ALTA' ? (
+                <span className="etiqueta inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[var(--prioridad-alta-fondo)] text-[var(--prioridad-alta)] text-xs font-bold">
+                  <AlertTriangle className="w-3.5 h-3.5" /> Alta Prioridad
                 </span>
-              </div>
+              ) : evalEsp.prioridad === 'MEDIA' ? (
+                <span className="etiqueta inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[var(--prioridad-media-fondo)] text-[var(--prioridad-media)] text-xs font-bold">
+                  <Clock className="w-3.5 h-3.5" /> Media Prioridad
+                </span>
+              ) : (
+                <span className="etiqueta inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[var(--prioridad-baja-fondo)] text-[var(--prioridad-baja)] text-xs font-bold">
+                  <Leaf className="w-3.5 h-3.5" /> Baja Prioridad
+                </span>
+              )}
             </div>
-          ) : (
-            <p className="cuerpo-chico text-[var(--tinta-suave)]">
-              Captura tu ubicación o arrastra el pin en el mapa para validar el sector de manglar.
-            </p>
           )}
         </div>
 
-        <MapaManglar
-          mode="mini"
-          manglarGeo={manglarGeo}
-          markerPos={coords ? [coords.lat, coords.lon] : null}
-          onMarkerDrag={(lat, lon) => aplicarCoordenadas(lat, lon, coords?.accuracy ?? 12)}
-        />
-        <p className="cuerpo-chico text-[var(--tinta-suave)] mt-2">
-          Arrastra el marcador en el mapa si necesitas ajustar el punto bajo los árboles.
-        </p>
+        {/* Toggle para mini-mapa en móvil (evita atrapar scroll) */}
+        <div>
+          <button
+            type="button"
+            onClick={() => setMostrarMapa((prev) => !prev)}
+            className="w-full min-h-[42px] inline-flex items-center justify-between text-xs font-bold text-[var(--tinta)] bg-[var(--fondo)] border border-[var(--borde)] rounded-[10px] px-3 py-2 transition hover:bg-black/5 cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <MapPin className="w-4 h-4 text-[var(--acento)]" />
+              {mostrarMapa ? 'Ocultar visor de mapa' : 'Ajustar punto exacto en el mapa (opcional)'}
+            </span>
+            {mostrarMapa ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </button>
+
+          {mostrarMapa && (
+            <div className="mt-3">
+              <MapaManglar
+                mode="mini"
+                manglarGeo={manglarGeo}
+                markerPos={coords ? [coords.lat, coords.lon] : null}
+                onMarkerDrag={(lat, lon) => aplicarCoordenadas(lat, lon, coords?.accuracy ?? 12)}
+              />
+              <p className="cuerpo-chico text-[var(--tinta-suave)] text-xs mt-1.5">
+                Arrastra el marcador si estás bajo la copa del mangle y el GPS tiene dispersión.
+              </p>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Paso 2: Toma la foto y envía el reporte */}
-      <form
-        onSubmit={handleSubmit}
-        className="bg-[var(--superficie)] border border-[var(--borde)] rounded-[12px] p-4 sm:p-5 flex flex-col gap-4"
-      >
-        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--borde)]">
+      {/* Tarjeta 3: Quién reporta y Envío Final */}
+      <div className="bg-[var(--superficie)] border border-[var(--borde)] rounded-[16px] p-4 sm:p-6 shadow-sm">
+        <div className="flex items-center justify-between pb-3 mb-4 border-b border-[var(--borde)]">
           <h2 className="titulo-2 text-[var(--tinta)] flex items-center gap-2">
-            <Camera className="w-5 h-5 text-[var(--acento)]" strokeWidth={2} />
-            2. Toma la foto y envía el reporte
+            <Award className="w-5 h-5 text-[var(--acento)]" strokeWidth={2} />
+            3. Datos del guardián y envío
           </h2>
+          <span className="etiqueta text-[var(--tinta-suave)] uppercase text-xs">Paso 3 de 3</span>
         </div>
 
-        <label className="flex flex-col gap-1.5">
-          <span className="etiqueta text-[var(--tinta)] uppercase">Qué ves en el manglar</span>
-          <select
-            value={tipo}
-            onChange={(e) => setTipo(e.target.value)}
-            required
-            className="min-h-[48px] bg-[var(--superficie)] border border-[var(--borde)] rounded-[6px] px-3 text-[var(--tinta)]"
-          >
-            <option value="Tala">Tala</option>
-            <option value="Agua sucia">Agua sucia</option>
-            <option value="Quema">Quema</option>
-            <option value="Taponamiento de caño">Taponamiento de caño</option>
-            <option value="Basura">Basura</option>
-            <option value="Relleno">Relleno (afectación de cobertura)</option>
-            <option value="Monitoreo positivo">Avistamiento o monitoreo positivo</option>
-          </select>
-        </label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+          <label className="flex flex-col gap-1.5">
+            <span className="etiqueta text-[var(--tinta)] uppercase text-xs">Perfil del guardián</span>
+            <select
+              value={perfil}
+              onChange={(e) => setPerfil(e.target.value)}
+              className="min-h-[46px] bg-[var(--fondo)] border border-[var(--borde)] rounded-[10px] px-3 text-xs sm:text-sm text-[var(--tinta)] font-medium cursor-pointer"
+            >
+              <option value="Pescador / Comunidad local">Pescador / Comunidad local</option>
+              <option value="Colegio / Proyecto PRAE">Colegio / Proyecto PRAE</option>
+              <option value="Visitante / Turista">Visitante / Turista</option>
+              <option value="Guardián validador">Guardián validador</option>
+              <option value="Funcionario C.R.A.">Funcionario C.R.A.</option>
+            </select>
+          </label>
 
-        <label className="flex flex-col gap-1.5">
-          <span className="etiqueta text-[var(--tinta)] uppercase">Quién reporta (Guardián)</span>
-          <select
-            value={perfil}
-            onChange={(e) => setPerfil(e.target.value)}
-            required
-            className="min-h-[48px] bg-[var(--superficie)] border border-[var(--borde)] rounded-[6px] px-3 text-[var(--tinta)]"
-          >
-            <option value="Pescador / Comunidad local">Pescador / Comunidad local</option>
-            <option value="Colegio / Proyecto PRAE">Colegio / Proyecto PRAE</option>
-            <option value="Visitante / Turista">Visitante / Turista</option>
-            <option value="Guardián validador">Guardián validador</option>
-            <option value="Funcionario C.R.A.">Funcionario C.R.A.</option>
-          </select>
-        </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="etiqueta text-[var(--tinta)] uppercase text-xs">
+              Detalle breve (opcional)
+            </span>
+            <input
+              type="text"
+              value={descripcion}
+              onChange={(e) => setDescripcion(e.target.value)}
+              placeholder="Ej: Afectación de mangle negro cerca al caño"
+              className="min-h-[46px] bg-[var(--fondo)] border border-[var(--borde)] rounded-[10px] px-3 text-xs sm:text-sm text-[var(--tinta)]"
+            />
+          </label>
+        </div>
 
-        <div className="flex items-center justify-between flex-wrap gap-2 bg-[var(--fondo)] border border-[var(--borde)] rounded-[12px] px-3 py-2.5">
-          <span className="inline-flex items-center gap-1.5 cuerpo-chico font-bold text-[var(--tinta)]">
-            <Award className="w-5 h-5 text-[var(--acento)]" strokeWidth={2} />
-            Reportes: {totalReportes}
-          </span>
-          <div className="flex flex-wrap gap-1.5">
+        {/* Insignias comunitarias */}
+        {insignias.length > 0 && (
+          <div className="flex items-center gap-2 flex-wrap mb-4 bg-[var(--fondo)] border border-[var(--borde)] rounded-[12px] p-2.5">
+            <span className="cuerpo-chico font-bold text-[var(--tinta)] text-xs inline-flex items-center gap-1">
+              <Award className="w-4 h-4 text-[var(--acento)]" /> Tus medallas:
+            </span>
             {insignias.map((ins) => (
               <span
                 key={ins}
-                className="etiqueta px-3 py-1 rounded-full bg-[var(--sol-caribe)]/25 text-[var(--tinta)] border border-[var(--sol-caribe)]"
+                className="etiqueta px-2.5 py-0.5 rounded-full bg-[var(--sol-caribe)]/25 text-[var(--tinta)] border border-[var(--sol-caribe)] text-[11px]"
               >
                 {ins}
               </span>
             ))}
           </div>
-        </div>
-
-        <label className="flex flex-col gap-1.5">
-          <span className="etiqueta text-[var(--tinta)] uppercase">Cuéntanos qué ocurre</span>
-          <textarea
-            value={descripcion}
-            onChange={(e) => setDescripcion(e.target.value)}
-            rows={3}
-            required
-            placeholder="Describe brevemente lo que ves en el sitio..."
-            className="bg-[var(--superficie)] border border-[var(--borde)] rounded-[6px] p-3 text-[var(--tinta)]"
-          />
-        </label>
-
-        <label className="flex flex-col gap-1.5">
-          <span className="etiqueta text-[var(--tinta)] uppercase inline-flex items-center gap-1.5">
-            <Camera className="w-4 h-4 text-[var(--acento)]" strokeWidth={2} />
-            Toma la foto
-          </span>
-          <input
-            type="file"
-            accept="image/*"
-            capture="environment"
-            onChange={handleFoto}
-            className="cuerpo-chico text-[var(--tinta-suave)]"
-          />
-        </label>
-
-        {fotoDataUrl && (
-          <div className="relative bg-[var(--fondo)] border border-[var(--borde)] rounded-[12px] p-2.5">
-            <img
-              src={fotoDataUrl}
-              alt="Foto tomada en el manglar"
-              className="w-full max-h-48 object-cover rounded-[6px]"
-            />
-            <img
-              src="/hackaton/brand/logos/vigia-simbolo-blanco.svg"
-              alt=""
-              className="w-7 h-7 absolute top-4 right-4 opacity-85"
-            />
-            <p className="cuerpo-chico font-bold text-[var(--tinta)] mt-2">
-              Puntaje preliminar: {iaScore}/100 · {iaDetalle}
-            </p>
-          </div>
         )}
 
+        {/* Botón de Envío Grande */}
         <button
           type="submit"
-          className="min-h-[48px] w-full inline-flex items-center justify-center gap-2 bg-[var(--acento)] hover:opacity-95 text-[var(--sobre-acento)] font-bold text-base px-4 rounded-[12px] transition cursor-pointer"
+          disabled={enviando}
+          className="min-h-[52px] w-full inline-flex items-center justify-center gap-2 bg-[var(--acento)] hover:opacity-95 text-[var(--sobre-acento)] font-bold text-base px-6 rounded-[14px] transition cursor-pointer shadow-md disabled:opacity-60"
         >
           <Save className="w-5 h-5" strokeWidth={2} />
-          Envía el reporte
+          {enviando ? 'Enviando reporte...' : 'Enviar reporte a la C.R.A.'}
         </button>
 
         {feedback && (
-          <div className="flex items-center gap-2 bg-[var(--prioridad-baja-fondo)] border border-[var(--borde)] text-[var(--prioridad-baja)] rounded-[12px] p-3 cuerpo-chico font-bold">
+          <div className="mt-3 flex items-center gap-2 bg-[var(--prioridad-baja-fondo)] border border-[var(--borde)] text-[var(--prioridad-baja)] rounded-[12px] p-3.5 cuerpo-chico font-bold text-xs sm:text-sm">
             <CheckCircle2 className="w-5 h-5 shrink-0" strokeWidth={2} />
             <span>{feedback}</span>
           </div>
         )}
-      </form>
-    </div>
+      </div>
+    </form>
   );
 }

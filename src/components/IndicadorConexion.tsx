@@ -2,36 +2,88 @@
 
 import { useEffect, useState } from 'react';
 import { RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { contarReportesPendientes, sincronizarReportesPendientes } from '@/lib/indexeddb';
 
 interface IndicadorConexionProps {
-  pendingCount: number;
-  onSync: () => Promise<void>;
+  pendingCount?: number;
+  onSync?: () => Promise<void>;
+  onSyncComplete?: () => Promise<void>;
+  onNotify?: (msg: string, variant?: 'ok' | 'warn' | 'err') => void;
 }
 
-export default function IndicadorConexion({ pendingCount, onSync }: IndicadorConexionProps) {
+export default function IndicadorConexion({
+  pendingCount: propPendingCount,
+  onSync,
+  onSyncComplete,
+  onNotify,
+}: IndicadorConexionProps) {
   const [online, setOnline] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [internalPending, setInternalPending] = useState(0);
+
+  const pendingCount = propPendingCount !== undefined ? propPendingCount : internalPending;
+
+  const checkPending = async () => {
+    try {
+      const count = await contarReportesPendientes();
+      setInternalPending(count);
+    } catch {
+      // IndexedDB fallback
+    }
+  };
 
   useEffect(() => {
-    setOnline(navigator.onLine);
-    const goOnline = () => {
+    setOnline(typeof navigator !== 'undefined' ? navigator.onLine : true);
+    checkPending();
+
+    const doSync = async () => {
       setOnline(true);
-      onSync();
+      try {
+        if (onSync) {
+          await onSync();
+        } else {
+          await sincronizarReportesPendientes();
+        }
+        await checkPending();
+        onSyncComplete?.();
+        onNotify?.('Conexión reestablecida: reportes sincronizados', 'ok');
+      } catch {
+        // Fallback
+      }
     };
+
+    const goOnline = () => {
+      doSync();
+    };
+
     const goOffline = () => setOnline(false);
 
     window.addEventListener('online', goOnline);
     window.addEventListener('offline', goOffline);
+
+    const interval = setInterval(checkPending, 8000);
+
     return () => {
       window.removeEventListener('online', goOnline);
       window.removeEventListener('offline', goOffline);
+      clearInterval(interval);
     };
-  }, [onSync]);
+  }, [onSync, onSyncComplete, onNotify]);
 
   const handleManualSync = async () => {
+    if (syncing) return;
     setSyncing(true);
     try {
-      await onSync();
+      if (onSync) {
+        await onSync();
+      } else {
+        await sincronizarReportesPendientes();
+      }
+      await checkPending();
+      await onSyncComplete?.();
+      onNotify?.('Sincronización completada', 'ok');
+    } catch {
+      onNotify?.('Error al sincronizar con el servidor', 'err');
     } finally {
       setSyncing(false);
     }

@@ -7,6 +7,9 @@ const STORE_CACHE = 'telemetria_cache';
 
 function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      return reject(new Error('IndexedDB no soportado'));
+    }
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = (e) => {
       const db = (e.target as IDBOpenDBRequest).result;
@@ -35,17 +38,48 @@ export async function guardarReporteLocal(reporte: ReporteCiudadano): Promise<Re
 }
 
 export async function listarReportesLocales(): Promise<ReporteCiudadano[]> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_REPORTES, 'readonly');
-    const req = tx.objectStore(STORE_REPORTES).getAll();
-    req.onsuccess = () => {
-      const items = (req.result || []) as ReporteCiudadano[];
-      items.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-      resolve(items);
-    };
-    req.onerror = () => reject(req.error);
-  });
+  try {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_REPORTES, 'readonly');
+      const req = tx.objectStore(STORE_REPORTES).getAll();
+      req.onsuccess = () => {
+        const items = (req.result || []) as ReporteCiudadano[];
+        items.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+        resolve(items);
+      };
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    return [];
+  }
+}
+
+export async function contarReportesPendientes(): Promise<number> {
+  const items = await listarReportesLocales();
+  return items.filter((r) => r.sync_status === 'pendiente').length;
+}
+
+export async function sincronizarReportesPendientes(): Promise<number> {
+  const items = await listarReportesLocales();
+  const pendientes = items.filter((r) => r.sync_status === 'pendiente');
+  let sincronizados = 0;
+  for (const item of pendientes) {
+    try {
+      const res = await fetch('/hackaton/api/reportes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(item),
+      });
+      if (res.ok) {
+        await actualizarEstadoReporteLocal(item.local_id, { sync_status: 'sincronizado' });
+        sincronizados++;
+      }
+    } catch {
+      // Ignorar fallo puntual
+    }
+  }
+  return sincronizados;
 }
 
 export async function actualizarEstadoReporteLocal(

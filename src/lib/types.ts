@@ -64,3 +64,23 @@ export interface ReglasCRA {
   estados_flujo_cra?: string[];
   listas_chequeo_res_1263_2018?: Record<string, string[]>;
 }
+
+export interface SensorIoT {
+  id: string;
+  codigo: string;
+  nombre: string;
+  sector_id: string;
+  sector_nombre: string;
+  lat: number;
+  lon: number;
+  profundidad_m: number;
+  salinidad_ppt: number;
+  temperatura_agua_c: number;
+  ph: number;
+  conductividad_ms_cm: number;
+  solidos_totales_disueltos_ppm: number;
+  estado: 'OPTIMO' | 'ALERTA' | 'CRITICO';
+  estado_label: string;
+  bateria_porcentaje: number;
+  ultima_lectura: string;
+}
