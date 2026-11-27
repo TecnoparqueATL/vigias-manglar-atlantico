@@ -687,13 +687,32 @@ export default function FormularioReporte({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 max-w-4xl mx-auto pb-6">
-      {/* SECCIÓN 1: DICTADO POR VOZ Y EXTRACCIÓN AUTOMÁTICA (ERGONOMÍA CONDUCCIÓN / MANOS OCUPADAS) */}
+      {/* 1. PERFIL DE QUIEN REPORTA */}
+      <div className="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-xs">
+        <label htmlFor="perfil-select" className="text-xs font-black text-slate-900 uppercase tracking-wider block mb-2">
+          1. ¿Quién realiza el reporte?
+        </label>
+        <select
+          id="perfil-select"
+          value={perfil}
+          onChange={(e) => setPerfil(e.target.value)}
+          className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 font-medium focus:bg-white focus:outline-none"
+        >
+          <option value="Pescador / Comunidad local">Pescador / Comunidad local</option>
+          <option value="Colegio / Proyecto PRAE">Colegio / Proyecto PRAE</option>
+          <option value="Visitante / Turista">Visitante / Turista</option>
+          <option value="Guardián validador">Guardián validador</option>
+          <option value="Funcionario C.R.A.">Funcionario C.R.A.</option>
+        </select>
+      </div>
+
+      {/* SECCIÓN 2: DICTADO POR VOZ Y EXTRACCIÓN AUTOMÁTICA (ERGONOMÍA CONDUCCIÓN / MANOS OCUPADAS) */}
       <div className="bg-white border border-slate-200 rounded-3xl p-4 sm:p-6 shadow-sm space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2">
             <Volume2 className="w-5 h-5 text-[var(--acento)]" />
             <h2 className="text-base sm:text-lg font-black text-slate-900">
-              1. ¿Qué observas? (Dicta por Voz o Escribe)
+              2. ¿Qué observas? (Dicta por Voz o Escribe)
             </h2>
           </div>
           <span className="text-[10px] uppercase font-bold tracking-wider text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
@@ -1026,157 +1045,45 @@ export default function FormularioReporte({
         )}
       </div>
 
-      {/* SECCIÓN 3: UBICACIÓN GPS Y BOTÓN GIGANTE DE ENVÍO */}
-      <div className="bg-white border border-slate-200 rounded-3xl p-4 sm:p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <div className="flex items-center gap-2">
-            <MapPin className="w-5 h-5 text-[var(--acento)]" />
-            <h2 className="text-base sm:text-lg font-black text-slate-900">
-              3. Ubicación y Envío Final
-            </h2>
+      {/* UBICACIÓN AUTOMÁTICA COMPACTA + ENVÍO FINAL */}
+      <div className="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-sm space-y-3">
+        <div className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-xs flex-wrap">
+          <div className="flex items-center gap-2 min-w-0">
+            <MapPin className="w-4 h-4 text-[var(--acento)] shrink-0" />
+            <div className="min-w-0">
+              <div className="font-mono font-bold text-slate-900 truncate">
+                {coords ? formatCoordBrand(coords.lat, coords.lon) : 'Obteniendo ubicación automática...'}
+              </div>
+              <div className="text-[11px] text-slate-500 truncate">
+                {evalEsp ? `${evalEsp.sector} · ±${coords?.accuracy || 15}m` : gpsStatus}
+                {evalEsp?.prioridad_cra ? ` · Zona C.R.A. ${evalEsp.prioridad_cra}` : ''}
+              </div>
+            </div>
           </div>
+
           <button
             type="button"
             onClick={capturarGps}
             disabled={buscandoGps}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--acento)] bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 rounded-xl transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--acento)] bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1.5 rounded-xl transition cursor-pointer shrink-0"
           >
             <LocateFixed className={`w-3.5 h-3.5 ${buscandoGps ? 'animate-spin' : ''}`} />
-            <span>{buscandoGps ? 'Localizando...' : 'Recalcular GPS'}</span>
+            <span>{buscandoGps ? 'Ubicando...' : 'Recalcular'}</span>
           </button>
-        </div>
-
-        {/* Resumen de Coordenadas */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-xs gap-2">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">
-                Coordenada Satelital
-              </span>
-              <span
-                className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
-                  origenUbicacion === 'foto'
-                    ? 'bg-amber-100 text-amber-800 border border-amber-200'
-                    : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                }`}
-              >
-                {origenUbicacion === 'foto' ? 'Metadatos Foto Previa' : 'GPS Celular en Vivo'}
-              </span>
-            </div>
-            <span className="font-mono font-bold text-slate-900 text-sm block">
-              {coords ? formatCoordBrand(coords.lat, coords.lon) : 'Capturando posición...'}
-            </span>
-            <span className="text-[11px] text-slate-500 block">
-              {evalEsp ? `${evalEsp.sector} · ±${coords?.accuracy || 15}m` : gpsStatus}
-            </span>
-          </div>
-
-          {evalEsp && (
-            <span
-              className={`text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider self-start sm:self-auto ${
-                evalEsp.prioridad === 'ALTA'
-                  ? 'bg-red-100 text-red-800'
-                  : evalEsp.prioridad === 'MEDIA'
-                  ? 'bg-amber-100 text-amber-800'
-                  : 'bg-emerald-100 text-emerald-800'
-              }`}
-            >
-              Prioridad {evalEsp.prioridad}
-            </span>
-          )}
-        </div>
-
-        {/* Notificación oficial de Segmentación C.R.A. (Resolución 1263 / 2018) */}
-        {evalEsp?.prioridad_cra && (
-          <div className="bg-emerald-50 border border-emerald-200/90 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-800 shrink-0">
-                <Leaf className="w-4 h-4" />
-              </div>
-              <div>
-                <span className="block font-black text-emerald-950 text-xs">
-                  Segmentación Oficial C.R.A. (Res. 1263 / 2018)
-                </span>
-                <span className="text-emerald-800 text-[11px]">
-                  Prioridad <b>{evalEsp.prioridad_cra}</b> · Acción:{' '}
-                  <b>{evalEsp.accion_conservacion || 'Preservación'}</b>
-                  {evalEsp.unidad_hidrografica ? ` · ${evalEsp.unidad_hidrografica}` : ''}
-                  {evalEsp.escenario_cra ? ` (${evalEsp.escenario_cra})` : ''}
-                </span>
-              </div>
-            </div>
-            <span
-              className={`text-[10px] font-mono font-bold px-2.5 py-1 rounded-full uppercase tracking-wider self-start sm:self-auto shrink-0 ${
-                evalEsp.prioridad_cra.toLowerCase().includes('alt')
-                  ? 'bg-red-600 text-white'
-                  : evalEsp.prioridad_cra.toLowerCase().includes('med')
-                  ? 'bg-amber-600 text-white'
-                  : 'bg-emerald-700 text-white'
-              }`}
-            >
-              Zona C.R.A. {evalEsp.prioridad_cra}
-            </span>
-          </div>
-        )}
-
-        {/* Mini-mapa colapsable opcional */}
-        <div>
-          <button
-            type="button"
-            onClick={() => setMostrarMapa((prev) => !prev)}
-            className="w-full min-h-[44px] inline-flex items-center justify-between text-xs font-bold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 hover:bg-slate-100 transition cursor-pointer"
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <MapPin className="w-4 h-4 text-[var(--acento)]" />
-              {mostrarMapa ? 'Ocultar mapa auxiliar' : 'Ajustar punto exacto en el mapa (opcional)'}
-            </span>
-            {mostrarMapa ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-          </button>
-
-          {mostrarMapa && (
-            <div className="mt-3">
-              <MapaManglar
-                mode="mini"
-                manglarGeo={manglarGeo}
-                prioridadesGeo={prioridadesGeo}
-                markerPos={coords ? [coords.lat, coords.lon] : null}
-                onMarkerDrag={(lat, lon) => aplicarCoordenadas(lat, lon, coords?.accuracy ?? 15)}
-              />
-            </div>
-          )}
-        </div>
-
-        {/* Perfil del Guardián */}
-        <div>
-          <label htmlFor="perfil-select" className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
-            Perfil de quien reporta:
-          </label>
-          <select
-            id="perfil-select"
-            value={perfil}
-            onChange={(e) => setPerfil(e.target.value)}
-            className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 font-medium focus:bg-white focus:outline-none"
-          >
-            <option value="Pescador / Comunidad local">Pescador / Comunidad local</option>
-            <option value="Colegio / Proyecto PRAE">Colegio / Proyecto PRAE</option>
-            <option value="Visitante / Turista">Visitante / Turista</option>
-            <option value="Guardián validador">Guardián validador</option>
-            <option value="Funcionario C.R.A.">Funcionario C.R.A.</option>
-          </select>
         </div>
 
         {/* BOTÓN GIGANTE DE ENVÍO FINAL */}
         <button
           type="submit"
           disabled={enviando}
-          className="w-full min-h-[60px] sm:min-h-[68px] bg-[var(--acento)] hover:bg-emerald-800 text-white font-black text-base sm:text-lg rounded-2xl flex items-center justify-center gap-3 transition shadow-lg cursor-pointer disabled:opacity-60"
+          className="w-full min-h-[58px] bg-[var(--acento)] hover:bg-emerald-800 text-white font-black text-base sm:text-lg rounded-2xl flex items-center justify-center gap-3 transition shadow-lg cursor-pointer disabled:opacity-60"
         >
-          <Save className="w-6 h-6" />
+          <Save className="w-5 h-5" />
           <span>{enviando ? 'Transmitiendo reporte...' : 'Enviar Reporte a la C.R.A.'}</span>
         </button>
 
         {feedback && (
-          <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-900 p-3.5 rounded-2xl text-xs sm:text-sm font-bold animate-fadeIn">
+          <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-900 p-3 rounded-2xl text-xs sm:text-sm font-bold animate-fadeIn">
             <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0" />
             <span>{feedback}</span>
           </div>
