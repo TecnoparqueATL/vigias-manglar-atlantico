@@ -3,41 +3,52 @@
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import {
+  Activity,
   AlertTriangle,
   Award,
+  Battery,
   Camera,
   CheckCircle2,
   ChevronRight,
   ClipboardCheck,
   Clock,
+  Compass,
+  Droplets,
   Eye,
   FileText,
   Filter,
   KeyRound,
+  Layers,
   Leaf,
   Lock,
   LogIn,
   LogOut,
+  Map as MapIcon,
   MapPin,
+  Radio,
   RefreshCw,
   Search,
   Shield,
   ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
+  Thermometer,
   UserCheck,
   Video,
+  Wifi,
   X,
 } from 'lucide-react';
 import { formatCodigoExpediente, formatCoordBrand, formatFechaBrand } from '@/lib/geo';
 import { actualizarEstadoReporteLocal } from '@/lib/indexeddb';
-import type { ReglasCRA, ReporteCiudadano, SectorResumen } from '@/lib/types';
+import { getSensoresSimulados } from '@/lib/sensores';
+import type { ReglasCRA, ReporteCiudadano, SectorResumen, SensorIoT } from '@/lib/types';
 import ExportadorDatos from './ExportadorDatos';
 
 const MapaManglar = dynamic(() => import('./MapaManglar'), {
   ssr: false,
   loading: () => (
-    <div className="h-[440px] w-full rounded-[12px] border border-[var(--borde)] bg-[var(--fondo)] grid place-items-center text-sm text-[var(--tinta-suave)]">
-      Cargando mapa de expedientes C.R.A....
+    <div className="h-[500px] w-full rounded-2xl border border-[var(--borde)] bg-[var(--fondo)] grid place-items-center text-sm text-[var(--tinta-suave)]">
+      Cargando visor cartográfico C.R.A....
     </div>
   ),
 });
@@ -48,6 +59,11 @@ interface TableroCRAProps {
   sectores: SectorResumen[];
   manglarGeo: GeoJSON.GeoJsonObject | null;
   riesgoGeo: GeoJSON.GeoJsonObject | null;
+  prioridadesGeo?: GeoJSON.GeoJsonObject | null;
+  secoGeo?: GeoJSON.GeoJsonObject | null;
+  cambiosGeo?: GeoJSON.GeoJsonObject | null;
+  sectorActivo?: SectorResumen | null;
+  onSelectSector?: (s: SectorResumen | null) => void;
   onRefresh: () => Promise<void>;
   onNotify: (msg: string, variant?: 'ok' | 'warn' | 'err') => void;
 }
@@ -84,16 +100,23 @@ const USUARIOS_DEMO: UsuarioCRA[] = [
 
 const SESSION_KEY = 'vigia_manglar_cra_auth';
 
+type TabCRA = 'expedientes' | 'sensores' | 'mapa';
+
 export default function TableroCRA({
   reportes,
   reglasCra,
   sectores,
   manglarGeo,
   riesgoGeo,
+  prioridadesGeo = null,
+  secoGeo = null,
+  cambiosGeo = null,
+  sectorActivo = null,
+  onSelectSector,
   onRefresh,
   onNotify,
 }: TableroCRAProps) {
-  // Estado de Autenticación
+  // Autenticación de Funcionario C.R.A.
   const [usuario, setUsuario] = useState<UsuarioCRA | null>(null);
   const [authCargando, setAuthCargando] = useState(true);
 
@@ -103,6 +126,9 @@ export default function TableroCRA({
   const [errorLogin, setErrorLogin] = useState<string | null>(null);
   const [iniciandoSesion, setIniciandoSesion] = useState(false);
 
+  // Tab de Navegación Activo
+  const [tabActivo, setTabActivo] = useState<TabCRA>('expedientes');
+
   // Filtros y Vista de Reportes
   const [modalRep, setModalRep] = useState<ReporteCiudadano | null>(null);
   const [filtroSector, setFiltroSector] = useState('');
@@ -110,6 +136,31 @@ export default function TableroCRA({
   const [filtroEstado, setFiltroEstado] = useState('');
   const [busquedaTexto, setBusquedaTexto] = useState('');
   const [actualizandoEstadoId, setActualizandoEstadoId] = useState<string | null>(null);
+
+  // Red de Sensores IoT
+  const [sensores, setSensores] = useState<SensorIoT[]>(() => getSensoresSimulados());
+  const [cargandoSensores, setCargandoSensores] = useState(false);
+  const [filtroSectorSensor, setFiltroSectorSensor] = useState('');
+  const [filtroEstadoSensor, setFiltroEstadoSensor] = useState('');
+
+  // Navegación Cartográfica
+  const [mapCenter, setMapCenter] = useState<[number, number]>(() => {
+    if (sectorActivo?.centro_wgs84) {
+      return [sectorActivo.centro_wgs84.lat, sectorActivo.centro_wgs84.lon];
+    }
+    return [10.98, -74.96];
+  });
+  const [sectorSeleccionado, setSectorSeleccionado] = useState<SectorResumen | null>(
+    sectorActivo || sectores[0] || null
+  );
+  const [capasVisibles, setCapasVisibles] = useState({
+    manglar: true,
+    prioridades: true,
+    riesgo: true,
+    seco: false,
+    cambios: true,
+    sensores: true,
+  });
 
   // Restaurar sesión al cargar
   useEffect(() => {
@@ -125,6 +176,28 @@ export default function TableroCRA({
     }
   }, []);
 
+  // Actualizar telemetría de sensores desde API
+  const refrescarSensores = async () => {
+    setCargandoSensores(true);
+    try {
+      const res = await fetch('/hackaton/api/sensores');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.ok && Array.isArray(data.sensores)) {
+          setSensores(data.sensores);
+          onNotify('Telemetría de sensores IoT actualizada.', 'ok');
+          return;
+        }
+      }
+    } catch {
+      // Fallback
+    } finally {
+      setCargandoSensores(false);
+    }
+    setSensores(getSensoresSimulados());
+    onNotify('Telemetría de sensores IoT recalculada.', 'ok');
+  };
+
   const handleLogin = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setErrorLogin(null);
@@ -139,7 +212,6 @@ export default function TableroCRA({
       return;
     }
 
-    // Acepta credenciales demo o cualquier correo institucional @crautonoma.gov.co / @cra.gov.co
     const match = USUARIOS_DEMO.find((u) => u.email.toLowerCase() === emailLimpio);
     const esValido =
       match ||
@@ -179,22 +251,20 @@ export default function TableroCRA({
 
   const handleLogout = () => {
     setUsuario(null);
-    setEmailInput('');
-    setPasswordInput('');
     try {
       localStorage.removeItem(SESSION_KEY);
     } catch {}
-    onNotify('Sesión cerrada correctamente.');
+    onNotify('Sesión institucional cerrada.', 'ok');
   };
 
+  // Cambio de estado de un reporte
   const cambiarEstado = async (rep: ReporteCiudadano, nuevoEstado: string) => {
-    const targetId = rep.remote_id ?? rep.local_id;
     setActualizandoEstadoId(String(rep.local_id));
     let syncedRemote = false;
 
-    if (navigator.onLine && rep.remote_id !== undefined) {
+    if (rep.remote_id && typeof navigator !== 'undefined' && navigator.onLine) {
       try {
-        const res = await fetch(`/hackaton/api/reportes/${encodeURIComponent(String(targetId))}`, {
+        const res = await fetch(`/hackaton/api/reportes/${rep.remote_id}/estado`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ estado: nuevoEstado }),
@@ -217,6 +287,21 @@ export default function TableroCRA({
     setActualizandoEstadoId(null);
   };
 
+  // Navegar a una estación en el mapa
+  const navegarASensorEnMapa = (sensor: SensorIoT) => {
+    setMapCenter([sensor.lat, sensor.lon]);
+    setCapasVisibles((prev) => ({ ...prev, sensores: true }));
+    setTabActivo('mapa');
+    onNotify(`Visualizando estación ${sensor.codigo} (${sensor.nombre})`, 'ok');
+  };
+
+  // Navegar a un sector en el mapa
+  const navegarASector = (s: SectorResumen) => {
+    setSectorSeleccionado(s);
+    setMapCenter([s.centro_wgs84.lat, s.centro_wgs84.lon]);
+    if (onSelectSector) onSelectSector(s);
+  };
+
   // Filtrado de reportes
   const filtrados = reportes.filter((r) => {
     if (filtroSector && r.sector !== filtroSector) return false;
@@ -235,13 +320,28 @@ export default function TableroCRA({
     return true;
   });
 
+  // Filtrado de sensores
+  const sensoresFiltrados = sensores.filter((s) => {
+    if (filtroSectorSensor && s.sector_id !== filtroSectorSensor) return false;
+    if (filtroEstadoSensor && s.estado !== filtroEstadoSensor) return false;
+    return true;
+  });
+
   const pendientes = reportes.filter((r) => r.sync_status === 'pendiente' || r.estado_cra === 'recibido').length;
   const prioridadAlta = reportes.filter((r) => r.prioridad === 'ALTA').length;
   const validados = reportes.filter((r) =>
     ['validado', 'en_inspeccion', 'atendido'].includes(r.estado_cra)
   ).length;
 
-  const checklists = reglasCra?.listas_chequeo_res_1263_2018 || {};
+  const optimosSensores = sensores.filter((s) => s.estado === 'OPTIMO').length;
+  const alertaSensores = sensores.filter((s) => s.estado === 'ALERTA').length;
+  const criticosSensores = sensores.filter((s) => s.estado === 'CRITICO').length;
+  const avgSalinidad = (
+    sensores.reduce((acc, s) => acc + s.salinidad_ppt, 0) / (sensores.length || 1)
+  ).toFixed(1);
+  const avgTempAgua = (
+    sensores.reduce((acc, s) => acc + s.temperatura_agua_c, 0) / (sensores.length || 1)
+  ).toFixed(1);
 
   if (authCargando) {
     return (
@@ -252,42 +352,40 @@ export default function TableroCRA({
     );
   }
 
-  // PANTALLA 1: LOGIN INSTITUCIONAL C.R.A. (SI NO ESTÁ AUTENTICADO)
+  // PANTALLA DE ACCESO INSTITUCIONAL (LOGIN)
   if (!usuario) {
     return (
-      <div className="max-w-xl mx-auto space-y-6">
+      <div className="max-w-xl mx-auto py-6">
         <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm">
-          {/* Logo y Encabezado */}
-          <div className="text-center space-y-2 pb-6 border-b border-slate-100">
-            <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-center mx-auto shadow-xs">
-              <ShieldCheck className="w-9 h-9 text-[var(--acento)]" strokeWidth={2.2} />
+          <div className="flex items-center gap-3 pb-6 border-b border-slate-100">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-[var(--acento)]">
+              <ShieldCheck className="w-6 h-6" />
             </div>
-            <div className="pt-2">
-              <span className="text-[11px] font-mono uppercase font-bold tracking-wider text-emerald-700 bg-emerald-100/60 px-3 py-1 rounded-full border border-emerald-200/60">
-                Corporación Autónoma Regional del Atlántico
-              </span>
-              <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-2">
-                Panel Institucional C.R.A.
+            <div>
+              <h2 className="text-lg sm:text-xl font-black text-slate-900">
+                Acceso Institucional C.R.A.
               </h2>
-              <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto mt-1">
-                Autenticación para inspectores y analistas ambientales. Acceso a denuncias comunitarias, auditoría y expedientes técnicos de manglar.
+              <p className="text-xs text-slate-500">
+                Corporación Autónoma Regional del Atlántico · Sistema Vigía Manglar
               </p>
             </div>
           </div>
 
-          {/* Formulario de Login */}
           <form onSubmit={handleLogin} className="mt-6 space-y-4">
             <div>
-              <label htmlFor="cra-email" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                Correo Institucional
+              <label
+                htmlFor="cra-email"
+                className="text-xs font-bold text-slate-700 block mb-1 uppercase tracking-wider"
+              >
+                Correo Electrónico Institucional:
               </label>
               <div className="relative">
                 <input
                   id="cra-email"
-                  type="email"
+                  type="text"
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
-                  placeholder="analista@crautonoma.gov.co"
+                  placeholder="funcionario@crautonoma.gov.co"
                   className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--acento)] focus:border-transparent transition"
                   required
                 />
@@ -295,8 +393,11 @@ export default function TableroCRA({
             </div>
 
             <div>
-              <label htmlFor="cra-password" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                Contraseña de Funcionario
+              <label
+                htmlFor="cra-password"
+                className="text-xs font-bold text-slate-700 block mb-1 uppercase tracking-wider"
+              >
+                Contraseña de Seguridad:
               </label>
               <div className="relative">
                 <input
@@ -328,7 +429,7 @@ export default function TableroCRA({
             </button>
           </form>
 
-          {/* Acceso Rápido Demo para Jurados / Evaluadores */}
+          {/* Acceso Rápido Demo para Evaluadores */}
           <div className="mt-6 pt-5 border-t border-slate-100 space-y-3">
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block text-center">
               Acceso Rápido para Evaluadores / Jurados
@@ -360,7 +461,6 @@ export default function TableroCRA({
             </div>
           </div>
 
-          {/* Nota Legal y Seguridad */}
           <div className="mt-5 text-center">
             <p className="text-[11px] text-slate-400">
               Sistema protegido bajo la Resolución C.R.A. 1263 de 2018 · Ley 1333 de 2009 (Régimen Sancionatorio Ambiental)
@@ -371,7 +471,7 @@ export default function TableroCRA({
     );
   }
 
-  // PANTALLA 2: BANDEJA DE REPORTES CIUDADANOS AUTENTICADA
+  // PANTALLA PRINCIPAL AUTENTICADA C.R.A.
   return (
     <div className="space-y-6">
       {/* Barra de Funcionario Autenticado */}
@@ -399,7 +499,7 @@ export default function TableroCRA({
           <button
             type="button"
             onClick={onRefresh}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>Refrescar</span>
@@ -408,7 +508,7 @@ export default function TableroCRA({
           <button
             type="button"
             onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold transition"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold transition cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>Cerrar Sesión</span>
@@ -416,404 +516,886 @@ export default function TableroCRA({
         </div>
       </div>
 
-      {/* KPIs de Reportes de la Comunidad */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
-          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
-            Reportes Comunitarios
-          </span>
-          <strong className="text-2xl font-black text-slate-900 mt-1 block">
+      {/* PESTAÑAS DE NAVEGACIÓN PRINCIPAL C.R.A. */}
+      <div className="flex items-center gap-2 border-b border-slate-200 pb-2 overflow-x-auto">
+        <button
+          type="button"
+          onClick={() => setTabActivo('expedientes')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition cursor-pointer shrink-0 ${
+            tabActivo === 'expedientes'
+              ? 'bg-[var(--acento)] text-white shadow-xs'
+              : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
+          }`}
+        >
+          <ClipboardCheck className="w-4 h-4" />
+          <span>Expedientes y Alertas</span>
+          <span
+            className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
+              tabActivo === 'expedientes' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-800'
+            }`}
+          >
             {reportes.length}
-          </strong>
-          <span className="text-[11px] text-slate-400">Total recibidos en manglares</span>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
-          <span className="text-[10px] font-bold text-amber-600 uppercase tracking-wider block">
-            Pendientes / Recibidos
           </span>
-          <strong className="text-2xl font-black text-amber-700 mt-1 block">
-            {pendientes}
-          </strong>
-          <span className="text-[11px] text-slate-400">Requieren evaluación inicial</span>
-        </div>
+        </button>
 
-        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
-          <span className="text-[10px] font-bold text-red-600 uppercase tracking-wider block">
-            Prioridad Alta
+        <button
+          type="button"
+          onClick={() => setTabActivo('sensores')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition cursor-pointer shrink-0 ${
+            tabActivo === 'sensores'
+              ? 'bg-[var(--acento)] text-white shadow-xs'
+              : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
+          }`}
+        >
+          <Radio className="w-4 h-4" />
+          <span>Red de Sensores IoT</span>
+          <span
+            className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
+              tabActivo === 'sensores' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800 font-bold'
+            }`}
+          >
+            {sensores.length} Estaciones
           </span>
-          <strong className="text-2xl font-black text-red-700 mt-1 block">
-            {prioridadAlta}
-          </strong>
-          <span className="text-[11px] text-slate-400">Afectaciones críticas en zona núcleo</span>
-        </div>
+        </button>
 
-        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
-          <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider block">
-            Validados / En Proceso
+        <button
+          type="button"
+          onClick={() => setTabActivo('mapa')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition cursor-pointer shrink-0 ${
+            tabActivo === 'mapa'
+              ? 'bg-[var(--acento)] text-white shadow-xs'
+              : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
+          }`}
+        >
+          <Layers className="w-4 h-4" />
+          <span>Navegador Cartográfico de Manglares</span>
+          <span
+            className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
+              tabActivo === 'mapa' ? 'bg-white/20 text-white' : 'bg-cyan-100 text-cyan-800 font-bold'
+            }`}
+          >
+            Res. 1263 / 2018
           </span>
-          <strong className="text-2xl font-black text-emerald-700 mt-1 block">
-            {validados}
-          </strong>
-          <span className="text-[11px] text-slate-400">Con expediente técnico abierto</span>
-        </div>
+        </button>
       </div>
 
-      {/* Barra de Filtros y Búsqueda */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-            <Filter className="w-4 h-4 text-[var(--acento)]" />
-            Filtros de Inspección C.R.A.:
-          </span>
-          <span className="text-xs text-slate-500">
-            Mostrando <b>{filtrados.length}</b> de <b>{reportes.length}</b> reportes
-          </span>
-        </div>
+      {/* ============================================================ */}
+      {/* TAB 1: EXPEDIENTES Y ALERTAS CIUDADANAS                      */}
+      {/* ============================================================ */}
+      {tabActivo === 'expedientes' && (
+        <div className="space-y-6 animate-fadeIn">
+          {/* KPIs de Reportes de la Comunidad */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+                Reportes Comunitarios
+              </span>
+              <strong className="text-2xl font-black text-slate-900 mt-1 block">
+                {reportes.length}
+              </strong>
+              <span className="text-[11px] text-slate-400">Total recibidos en manglares</span>
+            </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-          {/* Búsqueda por texto */}
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-3" />
-            <input
-              type="text"
-              value={busquedaTexto}
-              onChange={(e) => setBusquedaTexto(e.target.value)}
-              placeholder="Buscar por tipo, guardián..."
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[var(--acento)]"
-            />
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+              <span className="text-[10px] font-bold text-amber-600 uppercase tracking-wider block">
+                Pendientes / Recibidos
+              </span>
+              <strong className="text-2xl font-black text-amber-700 mt-1 block">
+                {pendientes}
+              </strong>
+              <span className="text-[11px] text-slate-400">Requieren evaluación inicial</span>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+              <span className="text-[10px] font-bold text-red-600 uppercase tracking-wider block">
+                Prioridad Alta
+              </span>
+              <strong className="text-2xl font-black text-red-700 mt-1 block">
+                {prioridadAlta}
+              </strong>
+              <span className="text-[11px] text-slate-400">Afectaciones críticas en zona núcleo</span>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+              <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider block">
+                Validados / En Proceso
+              </span>
+              <strong className="text-2xl font-black text-emerald-700 mt-1 block">
+                {validados}
+              </strong>
+              <span className="text-[11px] text-slate-400">Con expediente técnico abierto</span>
+            </div>
           </div>
 
-          {/* Filtro Sector */}
-          <select
-            value={filtroSector}
-            onChange={(e) => setFiltroSector(e.target.value)}
-            className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:bg-white focus:outline-none"
-          >
-            <option value="">Todos los sectores costeros</option>
-            {sectores.map((s) => (
-              <option key={s.zona} value={s.sector}>
-                {s.sector}
-              </option>
-            ))}
-          </select>
+          {/* Indicador de reportes hechos por zonas */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                <MapPin className="w-4 h-4 text-[var(--acento)]" />
+                Indicador de reportes hechos por zonas
+              </span>
+              {filtroSector && (
+                <button
+                  type="button"
+                  onClick={() => setFiltroSector('')}
+                  className="text-[11px] font-bold text-[var(--acento)] hover:underline cursor-pointer"
+                >
+                  Limpiar filtro de zona
+                </button>
+              )}
+            </div>
 
-          {/* Filtro Prioridad */}
-          <select
-            value={filtroPrioridad}
-            onChange={(e) => setFiltroPrioridad(e.target.value)}
-            className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:bg-white focus:outline-none"
-          >
-            <option value="">Todas las prioridades</option>
-            <option value="ALTA">Prioridad ALTA</option>
-            <option value="MEDIA">Prioridad MEDIA</option>
-            <option value="REVISION">Prioridad REVISIÓN</option>
-          </select>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {sectores.map((s) => {
+                const deZona = reportes.filter((r) => r.sector === s.sector);
+                const totalZona = deZona.length;
+                const altaZona = deZona.filter((r) => r.prioridad === 'ALTA').length;
+                const pendientesZona = deZona.filter(
+                  (r) => r.sync_status === 'pendiente' || r.estado_cra === 'recibido'
+                ).length;
+                const pct = reportes.length > 0 ? Math.round((totalZona / reportes.length) * 100) : 0;
+                const activo = filtroSector === s.sector;
 
-          {/* Filtro Estado */}
-          <select
-            value={filtroEstado}
-            onChange={(e) => setFiltroEstado(e.target.value)}
-            className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:bg-white focus:outline-none"
-          >
-            <option value="">Todos los estados</option>
-            {ESTADOS_BACKEND.map((e) => (
-              <option key={e.value} value={e.value}>
-                {e.label}
-              </option>
-            ))}
-          </select>
+                return (
+                  <button
+                    key={s.zona}
+                    type="button"
+                    onClick={() => setFiltroSector(activo ? '' : s.sector)}
+                    className={`text-left rounded-xl p-3 border transition cursor-pointer ${
+                      activo
+                        ? 'border-[var(--acento)] bg-emerald-50/50 ring-1 ring-[var(--acento)]'
+                        : 'border-slate-200 bg-slate-50/60 hover:bg-slate-50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--cienaga)]">
+                        Zona {s.zona}
+                      </span>
+                      <span className="text-xs font-mono font-bold text-slate-900">
+                        {totalZona} ({pct}%)
+                      </span>
+                    </div>
+                    <div className="text-xs font-bold text-slate-800 mt-1 line-clamp-1" title={s.sector}>
+                      {s.sector}
+                    </div>
+                    <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden mt-2">
+                      <div
+                        className="h-full bg-[var(--cienaga)] rounded-full transition-all"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-slate-500 mt-2 font-mono">
+                      <span>Alta: <b className="text-red-700">{altaZona}</b></span>
+                      <span>Pend: <b className="text-amber-700">{pendientesZona}</b></span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Barra de Filtros y Búsqueda */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                <Filter className="w-4 h-4 text-[var(--acento)]" />
+                Filtros de Inspección C.R.A.:
+              </span>
+              <span className="text-xs text-slate-500">
+                Mostrando <b>{filtrados.length}</b> de <b>{reportes.length}</b> reportes
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-3" />
+                <input
+                  type="text"
+                  value={busquedaTexto}
+                  onChange={(e) => setBusquedaTexto(e.target.value)}
+                  placeholder="Buscar por tipo, guardián..."
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[var(--acento)]"
+                />
+              </div>
+
+              <select
+                value={filtroSector}
+                onChange={(e) => setFiltroSector(e.target.value)}
+                className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:bg-white focus:outline-none"
+              >
+                <option value="">Todos los sectores costeros</option>
+                {sectores.map((s) => (
+                  <option key={s.zona} value={s.sector}>
+                    {s.sector}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={filtroPrioridad}
+                onChange={(e) => setFiltroPrioridad(e.target.value)}
+                className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:bg-white focus:outline-none"
+              >
+                <option value="">Todas las prioridades</option>
+                <option value="ALTA">Prioridad ALTA</option>
+                <option value="MEDIA">Prioridad MEDIA</option>
+                <option value="REVISION">Prioridad REVISIÓN</option>
+              </select>
+
+              <select
+                value={filtroEstado}
+                onChange={(e) => setFiltroEstado(e.target.value)}
+                className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:bg-white focus:outline-none"
+              >
+                <option value="">Todos los estados</option>
+                {ESTADOS_BACKEND.map((e) => (
+                  <option key={e.value} value={e.value}>
+                    {e.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* BANDEJA DE REPORTES CIUDADANOS (LISTA INTERACTIVA) */}
+          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+            <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                <ClipboardCheck className="w-4 h-4 text-[var(--acento)]" />
+                <span>Bandeja de Reportes Ambientales Comunitarios</span>
+              </h3>
+              <span className="text-[11px] text-slate-500 font-medium">
+                Resolución C.R.A. 1263 / 2018
+              </span>
+            </div>
+
+            {filtrados.length === 0 ? (
+              <div className="p-8 text-center text-slate-400 space-y-2">
+                <Search className="w-8 h-8 mx-auto text-slate-300" />
+                <p className="text-sm font-semibold">No se encontraron reportes con los filtros seleccionados.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFiltroSector('');
+                    setFiltroPrioridad('');
+                    setFiltroEstado('');
+                    setBusquedaTexto('');
+                  }}
+                  className="text-xs text-[var(--acento)] font-bold hover:underline cursor-pointer"
+                >
+                  Limpiar todos los filtros
+                </button>
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {filtrados.map((rep) => {
+                  const codExp = formatCodigoExpediente(rep.local_id, rep.remote_id);
+                  const isUpdating = actualizandoEstadoId === String(rep.local_id);
+
+                  return (
+                    <div
+                      key={rep.local_id}
+                      className="p-4 hover:bg-slate-50/80 transition flex flex-col md:flex-row md:items-center justify-between gap-4"
+                    >
+                      <div className="flex items-start gap-3 flex-1">
+                        <div className="w-14 h-14 rounded-xl bg-slate-900 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center relative">
+                          {rep.video_data_url && rep.video_data_url !== 'false' ? (
+                            <div className="w-full h-full flex flex-col items-center justify-center bg-cyan-950 text-cyan-400">
+                              <Video className="w-5 h-5" />
+                              <span className="text-[8px] font-bold uppercase mt-0.5">Video</span>
+                            </div>
+                          ) : (rep.foto_data_url && rep.foto_data_url !== 'false') || (rep.fotos && rep.fotos.length > 0) ? (
+                            <img
+                              src={rep.foto_data_url && rep.foto_data_url !== 'false' ? rep.foto_data_url : rep.fotos![0]}
+                              alt="Evidencia"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <Leaf className="w-6 h-6 text-slate-400" />
+                          )}
+                        </div>
+
+                        <div className="space-y-1 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono text-xs font-bold text-slate-900">
+                              {codExp}
+                            </span>
+                            <span className="text-xs font-bold text-slate-800">
+                              {rep.tipo}
+                            </span>
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                rep.prioridad === 'ALTA'
+                                  ? 'bg-red-100 text-red-800'
+                                  : rep.prioridad === 'MEDIA'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-emerald-100 text-emerald-800'
+                              }`}
+                            >
+                              Prioridad {rep.prioridad}
+                            </span>
+                            {rep.video_data_url && rep.video_data_url !== 'false' && (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800 flex items-center gap-1">
+                                <Video className="w-3 h-3" />
+                                Video (10s)
+                              </span>
+                            )}
+                            {rep.fotos && rep.fotos.length > 1 && (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 flex items-center gap-1">
+                                <Camera className="w-3 h-3" />
+                                {rep.fotos.length} Fotos
+                              </span>
+                            )}
+                          </div>
+
+                          <p className="text-xs text-slate-600 line-clamp-1">
+                            {rep.descripcion || 'Sin descripción escrita proporcionada.'}
+                          </p>
+
+                          <div className="flex items-center gap-3 text-[11px] text-slate-400 flex-wrap">
+                            <span>{rep.sector}</span>
+                            <span>·</span>
+                            <span>{formatFechaBrand(rep.created_at)}</span>
+                            <span>·</span>
+                            <span>{rep.perfil}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2.5 shrink-0 self-end md:self-auto">
+                        <select
+                          value={rep.estado_cra}
+                          disabled={isUpdating}
+                          onChange={(e) => cambiarEstado(rep, e.target.value)}
+                          className="bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs text-slate-800 font-medium focus:bg-white focus:outline-none cursor-pointer disabled:opacity-50"
+                        >
+                          {ESTADOS_BACKEND.map((e) => (
+                            <option key={e.value} value={e.value}>
+                              {e.label}
+                            </option>
+                          ))}
+                        </select>
+
+                        <button
+                          type="button"
+                          onClick={() => setModalRep(rep)}
+                          className="p-2 text-slate-600 hover:text-[var(--acento)] hover:bg-emerald-50 rounded-xl transition cursor-pointer"
+                          title="Ver detalle del reporte"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* BANDEJA DE REPORTES CIUDADANOS (LISTA INTERACTIVA) */}
-      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
-        <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-          <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-            <ClipboardCheck className="w-4 h-4 text-[var(--acento)]" />
-            <span>Bandeja de Reportes Ambientales Comunitarios</span>
-          </h3>
-          <span className="text-[11px] text-slate-500 font-medium">
-            Resolución C.R.A. 1263 / 2018
-          </span>
-        </div>
+      {/* ============================================================ */}
+      {/* TAB 2: RED DE SENSORES IOT EN VIVO                          */}
+      {/* ============================================================ */}
+      {tabActivo === 'sensores' && (
+        <div className="space-y-6 animate-fadeIn">
+          {/* Métricas Hidrológicas en Vivo */}
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+                Estaciones Activas
+              </span>
+              <strong className="text-2xl font-black text-slate-900 mt-1 block">
+                {sensores.length}
+              </strong>
+              <span className="text-[11px] text-slate-400">Red IoT en costa Atlántico</span>
+            </div>
 
-        {filtrados.length === 0 ? (
-          <div className="p-8 text-center text-slate-400 space-y-2">
-            <Search className="w-8 h-8 mx-auto text-slate-300" />
-            <p className="text-sm font-semibold">No se encontraron reportes con los filtros seleccionados.</p>
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+              <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider block">
+                Estado Óptimo
+              </span>
+              <strong className="text-2xl font-black text-emerald-700 mt-1 block">
+                {optimosSensores}
+              </strong>
+              <span className="text-[11px] text-slate-400">Manglar sin estrés salino</span>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+              <span className="text-[10px] font-bold text-amber-600 uppercase tracking-wider block">
+                Alerta Moderada
+              </span>
+              <strong className="text-2xl font-black text-amber-700 mt-1 block">
+                {alertaSensores}
+              </strong>
+              <span className="text-[11px] text-slate-400">Salinidad entre 36 y 40 ppt</span>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+              <span className="text-[10px] font-bold text-red-600 uppercase tracking-wider block">
+                Alerta Crítica
+              </span>
+              <strong className="text-2xl font-black text-red-700 mt-1 block">
+                {criticosSensores}
+              </strong>
+              <span className="text-[11px] text-slate-400">Hipersalinidad / Estrés térmico</span>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs col-span-2 lg:col-span-1">
+              <span className="text-[10px] font-bold text-cyan-700 uppercase tracking-wider block">
+                Salinidad Media
+              </span>
+              <strong className="text-2xl font-black text-cyan-800 mt-1 block">
+                {avgSalinidad} ppt
+              </strong>
+              <span className="text-[11px] text-slate-400">Agua: {avgTempAgua} °C</span>
+            </div>
+          </div>
+
+          {/* Filtros de la Red de Sensores */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+              <select
+                value={filtroSectorSensor}
+                onChange={(e) => setFiltroSectorSensor(e.target.value)}
+                className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:bg-white focus:outline-none"
+              >
+                <option value="">Todos los sectores con sensores</option>
+                <option value="mallorquin">Mallorquín – Bocas de Ceniza</option>
+                <option value="puerto_colombia">Puerto Colombia – Balboa – Puerto Velero</option>
+                <option value="tubara_juan_acosta">Tubará – Juan de Acosta</option>
+                <option value="totumo_galerazamba">Totumo – Astilleros – Galerazamba</option>
+              </select>
+
+              <select
+                value={filtroEstadoSensor}
+                onChange={(e) => setFiltroEstadoSensor(e.target.value)}
+                className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:bg-white focus:outline-none"
+              >
+                <option value="">Todos los estados</option>
+                <option value="OPTIMO">Solo Óptimos</option>
+                <option value="ALERTA">En Alerta Moderada</option>
+                <option value="CRITICO">En Alerta Crítica</option>
+              </select>
+            </div>
+
             <button
               type="button"
-              onClick={() => {
-                setFiltroSector('');
-                setFiltroPrioridad('');
-                setFiltroEstado('');
-                setBusquedaTexto('');
-              }}
-              className="text-xs text-[var(--acento)] font-bold hover:underline"
+              onClick={refrescarSensores}
+              disabled={cargandoSensores}
+              className="inline-flex items-center gap-2 px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 rounded-xl text-xs font-bold transition cursor-pointer self-stretch sm:self-auto justify-center"
             >
-              Limpiar todos los filtros
+              <RefreshCw className={`w-3.5 h-3.5 ${cargandoSensores ? 'animate-spin' : ''}`} />
+              <span>{cargandoSensores ? 'Sincronizando...' : 'Actualizar Telemetría IoT'}</span>
             </button>
           </div>
-        ) : (
-          <div className="divide-y divide-slate-100">
-            {filtrados.map((rep) => {
-              const codExp = formatCodigoExpediente(rep.local_id, rep.remote_id);
-              const isUpdating = actualizandoEstadoId === String(rep.local_id);
+
+          {/* Grid de Sensores IoT */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {sensoresFiltrados.map((s) => {
+              const esCritico = s.estado === 'CRITICO';
+              const esAlerta = s.estado === 'ALERTA';
 
               return (
                 <div
-                  key={rep.local_id}
-                  className="p-4 hover:bg-slate-50/80 transition flex flex-col md:flex-row md:items-center justify-between gap-4"
+                  key={s.id}
+                  className={`bg-white border rounded-2xl p-4.5 shadow-xs transition hover:shadow-md space-y-3 ${
+                    esCritico
+                      ? 'border-red-300 ring-2 ring-red-100'
+                      : esAlerta
+                      ? 'border-amber-300 ring-2 ring-amber-50'
+                      : 'border-slate-200'
+                  }`}
                 >
-                  {/* Info Principal del Reporte */}
-                  <div className="flex items-start gap-3 flex-1">
-                    {/* Miniatura Foto o Placeholder */}
-                    <div className="w-14 h-14 rounded-xl bg-slate-900 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center relative">
-                      {rep.video_data_url && rep.video_data_url !== 'false' ? (
-                        <div className="w-full h-full flex flex-col items-center justify-center bg-cyan-950 text-cyan-400">
-                          <Video className="w-5 h-5" />
-                          <span className="text-[8px] font-bold uppercase mt-0.5">Video</span>
-                        </div>
-                      ) : (rep.foto_data_url && rep.foto_data_url !== 'false') || (rep.fotos && rep.fotos.length > 0) ? (
-                        <img
-                          src={rep.foto_data_url && rep.foto_data_url !== 'false' ? rep.foto_data_url : rep.fotos![0]}
-                          alt="Evidencia"
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <Leaf className="w-6 h-6 text-slate-400" />
-                      )}
+                  {/* Encabezado del Sensor */}
+                  <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-bold text-[var(--acento)] bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                          {s.codigo}
+                        </span>
+                        <span className="text-[10px] text-slate-400 font-mono">
+                          {s.profundidad_m}m prof.
+                        </span>
+                      </div>
+                      <h4 className="font-bold text-slate-900 text-sm mt-1 leading-snug">
+                        {s.nombre}
+                      </h4>
+                      <p className="text-[11px] text-slate-500">{s.sector_nombre}</p>
                     </div>
 
-                    {/* Textos y Etiquetas */}
-                    <div className="space-y-1 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono text-xs font-bold text-slate-900">
-                          {codExp}
-                        </span>
-                        <span className="text-xs font-bold text-slate-800">
-                          {rep.tipo}
-                        </span>
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            rep.prioridad === 'ALTA'
-                              ? 'bg-red-100 text-red-800'
-                              : rep.prioridad === 'MEDIA'
-                              ? 'bg-amber-100 text-amber-800'
-                              : 'bg-emerald-100 text-emerald-800'
-                          }`}
-                        >
-                          {rep.prioridad}
-                        </span>
-                      </div>
-
-                      <div className="text-xs text-slate-600 flex items-center gap-2 flex-wrap">
-                        <span className="font-medium text-slate-700">{rep.perfil}</span>
-                        <span>·</span>
-                        <span>{rep.sector}</span>
-                        <span>·</span>
-                        <span className="font-mono text-slate-500">
-                          {formatCoordBrand(rep.lat, rep.lon)} (±{rep.accuracy}m)
-                        </span>
-                      </div>
-
-                      {rep.descripcion && (
-                        <p className="text-xs text-slate-500 line-clamp-1 italic">
-                          "{rep.descripcion}"
-                        </p>
-                      )}
-
-                      {/* IA Diagnostic badge */}
-                      <div className="flex items-center gap-2 pt-0.5">
-                        <span className="text-[10px] text-cyan-900 bg-cyan-50 border border-cyan-100 px-2 py-0.5 rounded-md font-medium">
-                          IA Score: {rep.ia_confidence_score}/100 · {rep.ia_detalle || 'Inspeccionado'}
-                        </span>
-                        <span className="text-[10px] text-slate-400">
-                          {formatFechaBrand(rep.created_at)}
-                        </span>
-                      </div>
-                    </div>
+                    <span
+                      className={`text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider shrink-0 ${
+                        esCritico
+                          ? 'bg-red-100 text-red-800 border border-red-200'
+                          : esAlerta
+                          ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                          : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                      }`}
+                    >
+                      {s.estado}
+                    </span>
                   </div>
 
-                  {/* Acciones y Selector de Estado C.R.A. */}
-                  <div className="flex items-center gap-2 self-end md:self-center shrink-0">
-                    <div className="flex flex-col items-end">
-                      <label htmlFor={`estado-${rep.local_id}`} className="sr-only">
-                        Estado C.R.A.
-                      </label>
-                      <select
-                        id={`estado-${rep.local_id}`}
-                        value={rep.estado_cra}
-                        disabled={isUpdating}
-                        onChange={(e) => cambiarEstado(rep, e.target.value)}
-                        className={`text-xs font-bold rounded-lg px-2.5 py-1.5 border transition cursor-pointer ${
-                          rep.estado_cra === 'validado'
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                            : rep.estado_cra === 'en_inspeccion'
-                            ? 'bg-amber-50 text-amber-800 border-amber-300'
-                            : rep.estado_cra === 'atendido'
-                            ? 'bg-blue-50 text-blue-800 border-blue-300'
-                            : rep.estado_cra === 'descartado'
-                            ? 'bg-slate-100 text-slate-600 border-slate-300'
-                            : 'bg-red-50 text-red-800 border-red-300'
+                  {/* Parámetros Fisicoquímicos */}
+                  <div className="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-100 text-xs">
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">
+                        Salinidad
+                      </span>
+                      <strong
+                        className={`text-sm font-black ${
+                          s.salinidad_ppt > 40
+                            ? 'text-red-700'
+                            : s.salinidad_ppt > 35
+                            ? 'text-amber-700'
+                            : 'text-slate-900'
                         }`}
                       >
-                        {ESTADOS_BACKEND.map((est) => (
-                          <option key={est.value} value={est.value}>
-                            {est.label}
-                          </option>
-                        ))}
-                      </select>
-                      {isUpdating && (
-                        <span className="text-[10px] text-slate-400 mt-0.5">Guardando...</span>
-                      )}
+                        {s.salinidad_ppt} ppt
+                      </strong>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => setModalRep(rep)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--acento)] hover:bg-emerald-800 text-white text-xs font-semibold transition shadow-xs cursor-pointer"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      <span>Ver Expediente</span>
-                    </button>
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">
+                        Temp. Agua
+                      </span>
+                      <strong className="text-sm font-black text-slate-900">
+                        {s.temperatura_agua_c} °C
+                      </strong>
+                    </div>
+
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">
+                        pH Agua
+                      </span>
+                      <strong className="text-sm font-black text-slate-900">{s.ph}</strong>
+                    </div>
+
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">
+                        Conductividad
+                      </span>
+                      <strong className="text-sm font-black text-slate-900">
+                        {s.conductividad_ms_cm} mS/cm
+                      </strong>
+                    </div>
                   </div>
+
+                  {/* Diagnóstico Ambiental y Batería */}
+                  <div className="flex items-center justify-between text-[11px] pt-1">
+                    <span className="text-slate-600 font-medium truncate max-w-[200px]" title={s.estado_label}>
+                      {s.estado_label}
+                    </span>
+                    <span className="flex items-center gap-1 font-mono text-slate-400 text-[10px]">
+                      <Battery className="w-3.5 h-3.5 text-emerald-600" />
+                      {s.bateria_porcentaje}%
+                    </span>
+                  </div>
+
+                  {/* Botón Navegar a Estación en Mapa */}
+                  <button
+                    type="button"
+                    onClick={() => navegarASensorEnMapa(s)}
+                    className="w-full min-h-[38px] bg-slate-100 hover:bg-[var(--acento)] hover:text-white text-slate-700 font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition cursor-pointer"
+                  >
+                    <Compass className="w-3.5 h-3.5" />
+                    <span>Navegar a la Estación en Mapa</span>
+                  </button>
                 </div>
               );
             })}
           </div>
-        )}
-      </div>
-
-      {/* Lista de Chequeo Oficial C.R.A. (Resolución 1263 / 2018) */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3">
-        <h3 className="titulo-2 text-slate-900 text-base flex items-center gap-2">
-          <ShieldAlert className="w-5 h-5 text-[var(--acento)]" />
-          <span>Protocolos de Verificación de Campo (Resolución C.R.A. 1263 de 2018)</span>
-        </h3>
-        <p className="cuerpo-chico text-slate-600 text-xs">
-          Criterios obligatorios para la apertura formal de expedientes sancionatorios ambientales.
-        </p>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
-          {Object.entries(checklists).map(([titulo, items]) => (
-            <div
-              key={titulo}
-              className="bg-slate-50 border border-slate-200 rounded-xl p-3"
-            >
-              <h4 className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 mb-1.5">
-                {titulo}
-              </h4>
-              <ul className="list-disc pl-4 space-y-1 text-xs text-slate-600">
-                {items.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </div>
-          ))}
         </div>
-      </div>
+      )}
 
-      {/* MODAL DETALLE DE EXPEDIENTE OFICIAL */}
+      {/* ============================================================ */}
+      {/* TAB 3: NAVEGADOR CARTOGRÁFICO DE MANGLARES (VISOR INTERACTIVO)*/}
+      {/* ============================================================ */}
+      {tabActivo === 'mapa' && (
+        <div className="space-y-4 animate-fadeIn">
+          {/* Barra de Navegación Rápida por Sectores */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                <Compass className="w-4 h-4 text-[var(--acento)]" />
+                Volar y Navegar a Sector de Manglar:
+              </span>
+              <span className="text-[11px] text-slate-500">
+                Segmentación oficial C.R.A. · 9.689 polígonos
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+              {sectores.map((s) => {
+                const activo = sectorSeleccionado?.zona === s.zona;
+                return (
+                  <button
+                    key={s.zona}
+                    type="button"
+                    onClick={() => navegarASector(s)}
+                    className={`p-3 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between min-h-[72px] ${
+                      activo
+                        ? 'bg-[var(--acento)] text-white border-transparent shadow-xs ring-2 ring-emerald-300'
+                        : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
+                    }`}
+                  >
+                    <div>
+                      <span
+                        className={`text-[9px] font-mono font-bold uppercase tracking-wider block ${
+                          activo ? 'text-white/80' : 'text-slate-400'
+                        }`}
+                      >
+                        Sector #{s.zona}
+                      </span>
+                      <strong className="text-xs font-bold line-clamp-1">{s.sector}</strong>
+                    </div>
+                    <span
+                      className={`text-[10px] mt-1 font-mono ${
+                        activo ? 'text-white/90' : 'text-slate-500'
+                      }`}
+                    >
+                      {s.referencia_ha.toLocaleString()} ha · Alt: {s.altura_mediana_m}m
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Conmutador de Capas Oficiales C.R.A. */}
+            <div className="pt-2 border-t border-slate-100 flex items-center gap-2 flex-wrap text-xs">
+              <span className="font-bold text-slate-700 flex items-center gap-1">
+                <Layers className="w-3.5 h-3.5 text-slate-500" />
+                Capas Activas:
+              </span>
+
+              <button
+                type="button"
+                onClick={() => setCapasVisibles((p) => ({ ...p, manglar: !p.manglar }))}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                  capasVisibles.manglar
+                    ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                    : 'bg-slate-100 text-slate-400 border-slate-200'
+                }`}
+              >
+                Manglar Probable
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setCapasVisibles((p) => ({ ...p, prioridades: !p.prioridades }))}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                  capasVisibles.prioridades
+                    ? 'bg-red-100 text-red-900 border-red-300'
+                    : 'bg-slate-100 text-slate-400 border-slate-200'
+                }`}
+              >
+                Prioridades C.R.A. (Res. 1263)
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setCapasVisibles((p) => ({ ...p, riesgo: !p.riesgo }))}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                  capasVisibles.riesgo
+                    ? 'bg-amber-100 text-amber-900 border-amber-300'
+                    : 'bg-slate-100 text-slate-400 border-slate-200'
+                }`}
+              >
+                Parches en Riesgo
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setCapasVisibles((p) => ({ ...p, cambios: !p.cambios }))}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                  capasVisibles.cambios
+                    ? 'bg-cyan-100 text-cyan-900 border-cyan-300'
+                    : 'bg-slate-100 text-slate-400 border-slate-200'
+                }`}
+              >
+                Cambios Confirmados
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setCapasVisibles((p) => ({ ...p, sensores: !p.sensores }))}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                  capasVisibles.sensores
+                    ? 'bg-teal-100 text-teal-900 border-teal-300'
+                    : 'bg-slate-100 text-slate-400 border-slate-200'
+                }`}
+              >
+                Sensores IoT ({sensores.length})
+              </button>
+            </div>
+          </div>
+
+          {/* VISOR CARTOGRÁFICO DE MANGLARES */}
+          <div className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-sm">
+            <div className="h-[520px] sm:h-[600px] w-full relative">
+              <MapaManglar
+                mode="main"
+                center={mapCenter}
+                sectorActivo={sectorSeleccionado}
+                manglarGeo={manglarGeo}
+                riesgoGeo={riesgoGeo}
+                secoGeo={secoGeo}
+                cambiosGeo={cambiosGeo}
+                prioridadesGeo={prioridadesGeo}
+                reportes={reportes}
+                sensores={sensores}
+                visibleLayers={capasVisibles}
+              />
+            </div>
+
+            {/* Resumen Ecológico del Sector Navegado */}
+            {sectorSeleccionado && (
+              <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+                <div>
+                  <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider block">
+                    Sector Seleccionado
+                  </span>
+                  <strong className="text-slate-900 text-sm font-black">
+                    {sectorSeleccionado.sector}
+                  </strong>
+                  <span className="text-slate-500 text-[11px] block">
+                    Centro: {formatCoordBrand(sectorSeleccionado.centro_wgs84.lat, sectorSeleccionado.centro_wgs84.lon)}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-4 flex-wrap">
+                  <div>
+                    <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider block">
+                      Área Referencia
+                    </span>
+                    <strong className="text-slate-900 font-bold">
+                      {sectorSeleccionado.referencia_ha.toLocaleString()} ha
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider block">
+                      Pérdida / Ganancia
+                    </span>
+                    <span className="font-bold text-red-600">
+                      -{sectorSeleccionado.perdida_ha} ha
+                    </span>{' '}
+                    /{' '}
+                    <span className="font-bold text-emerald-600">
+                      +{sectorSeleccionado.ganancia_ha} ha
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider block">
+                      Altura Dosel
+                    </span>
+                    <strong className="text-slate-900 font-bold">
+                      {sectorSeleccionado.altura_mediana_m}m (P90: {sectorSeleccionado.altura_p90_m}m)
+                    </strong>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================ */}
+      {/* MODAL DE DETALLE DEL REPORTE CIUDADANO (EXPEDIENTE)          */}
+      {/* ============================================================ */}
       {modalRep && (
-        <div
-          className="fixed inset-0 bg-[#10293a]/70 backdrop-blur-xs grid place-items-center p-3 sm:p-4 z-50 overflow-y-auto"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div
-            className="bg-white border border-slate-200 rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl my-auto"
-          >
-            {/* Header del Modal */}
-            <div className="flex items-center justify-between p-4 border-b border-slate-200 sticky top-0 bg-white z-10">
-              <div>
-                <span className="font-mono text-xs font-bold text-[var(--acento)] block">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-xl w-full p-6 space-y-4 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto animate-scaleUp">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-xs font-bold text-slate-900 bg-slate-100 px-2.5 py-1 rounded-lg">
                   {formatCodigoExpediente(modalRep.local_id, modalRep.remote_id)}
                 </span>
-                <h3 className="font-bold text-slate-900 text-base">
-                  {modalRep.tipo} · {modalRep.sector}
-                </h3>
+                <span className="text-xs font-bold text-slate-800">{modalRep.tipo}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setModalRep(null)}
-                className="text-slate-400 hover:text-slate-700 p-1 rounded-lg cursor-pointer"
+                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-full hover:bg-slate-100 transition cursor-pointer"
               >
-                <X className="w-5 h-5" strokeWidth={2} />
+                <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Contenido del Expediente */}
-            <div className="p-4 sm:p-5 space-y-3.5 text-xs text-slate-700">
-              {/* Evidencia Multimedia (Video y/o Fotos) */}
-              <div className="space-y-3">
-                {modalRep.video_data_url && modalRep.video_data_url !== 'false' && (
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px] font-bold text-cyan-800">
-                      <span className="flex items-center gap-1.5">
-                        <Video className="w-4 h-4 text-cyan-700" />
-                        Evidencia de Video de Terreno (máx 10s)
-                      </span>
-                    </div>
-                    <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-black">
-                      <video
-                        src={modalRep.video_data_url}
-                        controls
-                        playsInline
-                        className="w-full max-h-64 object-contain bg-black"
-                      />
-                    </div>
+            <div className="space-y-3">
+              {/* Evidencia de Video Corto */}
+              {modalRep.video_data_url && modalRep.video_data_url !== 'false' && (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-cyan-800">
+                    <span className="flex items-center gap-1.5">
+                      <Video className="w-4 h-4 text-cyan-700" />
+                      Evidencia de Video de Terreno (máx 10s)
+                    </span>
                   </div>
-                )}
-
-                {modalRep.fotos && modalRep.fotos.length > 0 ? (
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
-                      <span className="flex items-center gap-1.5">
-                        <Camera className="w-4 h-4 text-slate-700" />
-                        Evidencia Fotográfica ({modalRep.fotos.length} fotos adjuntas)
-                      </span>
-                    </div>
-                    <div className={`grid gap-2 ${modalRep.fotos.length === 1 ? 'grid-cols-1' : modalRep.fotos.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
-                      {modalRep.fotos.map((f, i) => (
-                        <div key={i} className="relative rounded-xl overflow-hidden border border-slate-200 aspect-square bg-slate-900 group">
-                          <img
-                            src={f}
-                            alt={`Evidencia ${i + 1}`}
-                            className="w-full h-full object-cover"
-                          />
-                          <span className="absolute bottom-1 right-1 bg-black/60 text-white text-[9px] font-mono px-1 rounded">
-                            #{i + 1}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ) : modalRep.foto_data_url && modalRep.foto_data_url !== 'false' ? (
-                  <div className="relative rounded-xl overflow-hidden border border-slate-200 max-h-64 bg-slate-900">
-                    <img
-                      src={modalRep.foto_data_url}
-                      alt="Evidencia fotográfica"
-                      className="w-full h-auto max-h-64 object-cover"
+                  <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-black">
+                    <video
+                      src={modalRep.video_data_url}
+                      controls
+                      playsInline
+                      className="w-full max-h-64 object-contain bg-black"
                     />
-                    <img
-                      src="/hackaton/brand/logos/vigia-simbolo-blanco.svg"
-                      alt="Sello Vigía Manglar"
-                      className="w-8 h-8 absolute top-3 right-3 opacity-90 drop-shadow-md"
-                    />
-                    <div className="absolute bottom-2 left-2 bg-black/60 backdrop-blur-xs text-white text-[10px] px-2 py-0.5 rounded-md font-mono">
-                      {formatCoordBrand(modalRep.lat, modalRep.lon)} · ±{modalRep.accuracy}m
-                    </div>
                   </div>
-                ) : !modalRep.video_data_url || modalRep.video_data_url === 'false' ? (
-                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center text-slate-400 text-xs">
-                    Sin evidencia multimedia adjunta en el reporte.
-                  </div>
-                ) : null}
-              </div>
+                </div>
+              )}
 
-              {/* Transcripción de Voz si fue grabado con manos libres */}
+              {/* Evidencia Fotográfica (Galería) */}
+              {modalRep.fotos && modalRep.fotos.length > 0 ? (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
+                    <span className="flex items-center gap-1.5">
+                      <Camera className="w-4 h-4 text-slate-700" />
+                      Evidencia Fotográfica ({modalRep.fotos.length} fotos adjuntas)
+                    </span>
+                  </div>
+                  <div
+                    className={`grid gap-2 ${
+                      modalRep.fotos.length === 1
+                        ? 'grid-cols-1'
+                        : modalRep.fotos.length === 2
+                        ? 'grid-cols-2'
+                        : 'grid-cols-3'
+                    }`}
+                  >
+                    {modalRep.fotos.map((f, i) => (
+                      <div
+                        key={i}
+                        className="relative rounded-xl overflow-hidden border border-slate-200 aspect-square bg-slate-900 group"
+                      >
+                        <img
+                          src={f}
+                          alt={`Evidencia ${i + 1}`}
+                          className="w-full h-full object-cover"
+                        />
+                        <span className="absolute bottom-1 right-1 bg-black/60 text-white text-[9px] font-mono px-1 rounded">
+                          #{i + 1}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : modalRep.foto_data_url && modalRep.foto_data_url !== 'false' ? (
+                <div className="relative rounded-xl overflow-hidden border border-slate-200 max-h-64 bg-slate-900">
+                  <img
+                    src={modalRep.foto_data_url}
+                    alt="Evidencia fotográfica"
+                    className="w-full h-auto max-h-64 object-cover"
+                  />
+                  <div className="absolute bottom-2 left-2 bg-black/60 backdrop-blur-xs text-white text-[10px] px-2 py-0.5 rounded-md font-mono">
+                    {formatCoordBrand(modalRep.lat, modalRep.lon)} · ±{modalRep.accuracy}m
+                  </div>
+                </div>
+              ) : !modalRep.video_data_url || modalRep.video_data_url === 'false' ? (
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center text-slate-400 text-xs">
+                  Sin evidencia multimedia adjunta en el reporte.
+                </div>
+              ) : null}
+
+              {/* Dictado por Voz */}
               {modalRep.audio_transcript && (
                 <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-xl text-xs text-emerald-950">
                   <strong className="block text-[10px] uppercase font-bold tracking-wider text-emerald-800 mb-1">
@@ -881,7 +1463,7 @@ export default function TableroCRA({
                 </p>
               </div>
 
-              {/* Botones de Cambio Rápido de Estado Institucional */}
+              {/* Resolución del Expediente */}
               <div className="pt-2 border-t border-slate-200">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-2">
                   Resolución del Expediente:
