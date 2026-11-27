@@ -63,20 +63,47 @@ export async function contarReportesPendientes(): Promise<number> {
 export async function sincronizarReportesPendientes(): Promise<number> {
   const items = await listarReportesLocales();
   const pendientes = items.filter((r) => r.sync_status === 'pendiente');
+  if (pendientes.length === 0) return 0;
+
   let sincronizados = 0;
   for (const item of pendientes) {
     try {
+      const payload = {
+        client_uuid: item.local_id,
+        radicado_local: item.local_id,
+        fecha_hora_local: item.created_at,
+        creado_offline_at: item.created_at,
+        latitud: item.lat,
+        longitud: item.lon,
+        precision_gps: item.accuracy,
+        categoria: item.tipo,
+        tipo: item.tipo,
+        descripcion: item.descripcion,
+        foto_base64_o_path: item.foto_data_url || (item.fotos && item.fotos[0]) || null,
+        fotos: item.fotos,
+        video_data_url: item.video_data_url,
+        audio_transcript: item.audio_transcript,
+        perfil_actor: item.perfil,
+        perfil_usuario: { tipo: item.perfil },
+      };
+
       const res = await fetch('/hackaton/api/reportes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(item),
+        body: JSON.stringify(payload),
       });
+
       if (res.ok) {
-        await actualizarEstadoReporteLocal(item.local_id, { sync_status: 'sincronizado' });
+        const resData = await res.json().catch(() => null);
+        const remoteId = resData?.reporte?.id || resData?.id;
+        await actualizarEstadoReporteLocal(item.local_id, {
+          sync_status: 'sincronizado',
+          remote_id: remoteId ? String(remoteId) : undefined,
+        });
         sincronizados++;
       }
     } catch {
-      // Ignorar fallo puntual
+      // Si la red falla o se corta a mitad, se mantiene seguro en IndexedDB
     }
   }
   return sincronizados;

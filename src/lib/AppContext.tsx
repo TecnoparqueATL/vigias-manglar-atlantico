@@ -9,8 +9,9 @@ import {
   useState,
 } from 'react';
 import {
-  actualizarEstadoReporteLocal,
+  contarReportesPendientes,
   listarReportesLocales,
+  sincronizarReportesPendientes,
 } from '@/lib/indexeddb';
 import type { ReglasCRA, ReporteCiudadano, SectorResumen } from '@/lib/types';
 
@@ -39,7 +40,7 @@ interface AppState {
   pendingCount: number;
   notify: (msg: string, variant?: 'ok' | 'warn' | 'err') => void;
   refrescarReportes: () => Promise<void>;
-  sincronizarPendientes: () => Promise<void>;
+  sincronizarPendientes: () => Promise<number>;
   setSectorActivo: (s: SectorResumen | null) => void;
   setVisibleLayers: (
     fn: (prev: AppState['visibleLayers']) => AppState['visibleLayers']
@@ -61,7 +62,10 @@ interface AppProviderProps {
   carbonoTotal: number;
 }
 
-export function AppProvider({ children, sectoresIniciales }: AppProviderProps) {
+export function AppProvider({
+  children,
+  sectoresIniciales,
+}: AppProviderProps) {
   const [reportes, setReportes] = useState<ReporteCiudadano[]>([]);
   const [manglarGeo, setManglarGeo] = useState<GeoJSON.GeoJsonObject | null>(null);
   const [riesgoGeo, setRiesgoGeo] = useState<GeoJSON.GeoJsonObject | null>(null);
@@ -86,7 +90,7 @@ export function AppProvider({ children, sectoresIniciales }: AppProviderProps) {
     setToasts((prev) => [...prev, { id, msg, variant }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3600);
+    }, 4000);
   }, []);
 
   const refrescarReportes = useCallback(async () => {
@@ -97,16 +101,20 @@ export function AppProvider({ children, sectoresIniciales }: AppProviderProps) {
       try {
         const res = await fetch('/hackaton/api/reportes');
         if (res.ok) {
-          const json = (await res.json()) as {
-            reportes?: Array<Record<string, unknown>>;
-          };
-          remotos = (json.reportes || []).map((r) => {
-            const locId = String(r.radicado_local || r.client_uuid || r.id || '');
+          const data = await res.json();
+          const items = Array.isArray(data)
+            ? data
+            : Array.isArray(data.reportes)
+              ? data.reportes
+              : [];
+          remotos = items.map((r: Record<string, unknown>) => {
             return {
-              local_id: locId,
-              remote_id: r.id as string | number,
-              created_at: String(r.timestamp_creacion || r.created_at || new Date().toISOString()),
-              tipo: String(r.categoria || 'otro'),
+              local_id: String(r.client_uuid || r.radicado_local || r.id),
+              remote_id: r.id ? String(r.id) : undefined,
+              created_at: String(
+                r.creado_offline_at || r.fecha_hora_local || r.creado_at || new Date().toISOString()
+              ),
+              tipo: String(r.categoria || r.tipo || 'Alerta'),
               perfil: String(r.perfil_actor || r.perfil_usuario || r.perfil || 'Comunidad'),
               descripcion: String(r.descripcion || ''),
               lat: Number(r.latitud ?? r.lat ?? 0),
@@ -143,39 +151,13 @@ export function AppProvider({ children, sectoresIniciales }: AppProviderProps) {
   }, []);
 
   const sincronizarPendientes = useCallback(async () => {
-    const locales = await listarReportesLocales();
-    const pendientes = locales.filter((r) => r.sync_status === 'pendiente');
-    for (const r of pendientes) {
-      try {
-        const payload = {
-          radicado_local: r.local_id,
-          fecha_hora_local: r.created_at,
-          ubicacion: {
-            latitud: r.lat,
-            longitud: r.lon,
-            precision_metros: r.accuracy,
-          },
-          categoria: r.tipo,
-          descripcion: r.descripcion,
-          foto_base64: r.foto_data_url,
-          perfil_usuario: {
-            tipo: r.perfil,
-          },
-        };
-        const res = await fetch('/hackaton/api/reportes', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        if (res.ok) {
-          await actualizarEstadoReporteLocal(r.local_id, { sync_status: 'sincronizado' });
-        }
-      } catch {
-        // Permanece en IndexedDB
-      }
+    const totalSincronizados = await sincronizarReportesPendientes();
+    if (totalSincronizados > 0) {
+      notify(`Conexión recuperada: se sincronizaron ${totalSincronizados} reporte(s) con la C.R.A.`, 'ok');
     }
     await refrescarReportes();
-  }, [refrescarReportes]);
+    return totalSincronizados;
+  }, [refrescarReportes, notify]);
 
   useEffect(() => {
     if (initialized.current) return;
@@ -189,10 +171,22 @@ export function AppProvider({ children, sectoresIniciales }: AppProviderProps) {
 
     refrescarReportes();
 
-    const onOnline = () => {
-      sincronizarPendientes();
+    const onOnline = async () => {
+      notify('Conexión a internet restablecida. Sincronizando reportes pendientes...', 'ok');
+      await sincronizarPendientes();
     };
     window.addEventListener('online', onOnline);
+
+    // Verificación periódica en segundo plano cada 12 segundos
+    const timerSync = setInterval(() => {
+      if (typeof navigator !== 'undefined' && navigator.onLine) {
+        contarReportesPendientes().then((count) => {
+          if (count > 0) {
+            sincronizarPendientes();
+          }
+        });
+      }
+    }, 12000);
 
     Promise.all([
       fetch('/hackaton/datos/procesados/manglar_probable_2025.geojson').then((r) =>
@@ -242,6 +236,7 @@ export function AppProvider({ children, sectoresIniciales }: AppProviderProps) {
 
     return () => {
       window.removeEventListener('online', onOnline);
+      clearInterval(timerSync);
       if (es) es.close();
     };
   }, [refrescarReportes, sincronizarPendientes, notify]);

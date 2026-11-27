@@ -6,8 +6,8 @@ import { contarReportesPendientes, sincronizarReportesPendientes } from '@/lib/i
 
 interface IndicadorConexionProps {
   pendingCount?: number;
-  onSync?: () => Promise<void>;
-  onSyncComplete?: () => Promise<void>;
+  onSync?: () => Promise<unknown>;
+  onSyncComplete?: () => Promise<unknown>;
   onNotify?: (msg: string, variant?: 'ok' | 'warn' | 'err') => void;
 }
 

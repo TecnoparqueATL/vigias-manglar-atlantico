@@ -75,14 +75,23 @@ async function procesarUnReporte(item: Record<string, unknown>) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
     throw new Error('Coordenadas latitud/longitud inválidas');
   }
-  if (!item.categoria) {
-    throw new Error('El campo categoria es obligatorio');
+
+  const rawCat = item.categoria ?? item.tipo;
+  if (!rawCat) {
+    throw new Error('El campo categoria o tipo es obligatorio');
   }
 
-  const categoria = normalizarCategoria(item.categoria);
+  const categoria = normalizarCategoria(rawCat);
   const precisionRaw = ubi.precision_metros ?? ubi.accuracy ?? item.precision_gps ?? item.accuracy ?? null;
   const precision = precisionRaw != null ? Number(precisionRaw) : null;
-  const fotoRaw = item.foto_base64_o_path ?? item.foto_base64 ?? item.foto ?? item.foto_url ?? null;
+  const fotoRaw =
+    item.foto_base64_o_path ??
+    item.foto_base64 ??
+    item.foto_data_url ??
+    (Array.isArray(item.fotos) && item.fotos[0]) ??
+    item.foto ??
+    item.foto_url ??
+    null;
   const foto = fotoRaw != null ? String(fotoRaw) : null;
   const fotoHash = foto ? crypto.createHash('sha256').update(foto).digest('hex') : null;
   let severidad = String(item.severidad || 'normal').toLowerCase();
@@ -102,13 +111,17 @@ async function procesarUnReporte(item: Record<string, unknown>) {
     prioridad = 'ALTA';
   }
 
-  const radicado = String(item.radicado_local || generarRadicado(geo.sector_id || geo.sector_cercano_id));
-  const clientUuid = (item.client_uuid || item.uuid || item.radicado_local || null) as string | null;
+  const radicado = String(
+    item.radicado_local || item.local_id || generarRadicado(geo.sector_id || geo.sector_cercano_id)
+  );
+  const clientUuid = (item.client_uuid || item.uuid || item.radicado_local || item.local_id || null) as
+    | string
+    | null;
 
   const { reporte, duplicado } = await createReporte({
     client_uuid: clientUuid,
     radicado_local: radicado,
-    creado_offline_at: (item.fecha_hora_local || item.creado_offline_at || item.timestamp_local || null) as
+    creado_offline_at: (item.fecha_hora_local || item.creado_offline_at || item.created_at || item.timestamp_local || null) as
       | string
       | null,
     latitud: geo.latitud,
@@ -120,10 +133,10 @@ async function procesarUnReporte(item: Record<string, unknown>) {
     prioridad,
     severidad,
     categoria,
-    descripcion: String(item.descripcion || ''),
+    descripcion: String(item.descripcion || item.audio_transcript || item.detalle || ''),
     foto_base64_o_path: foto,
     foto_hash: fotoHash,
-    perfil_actor: String(perfil.tipo || item.perfil_actor || item.actor_tipo || 'ciudadano'),
+    perfil_actor: String(perfil.tipo || item.perfil_actor || item.perfil || item.actor_tipo || 'ciudadano'),
     nombre_actor: (perfil.nombre || item.nombre_actor || item.actor_nombre || null) as string | null,
     institucion: (perfil.institucion || item.institucion || null) as string | null,
     anonimo:
@@ -209,7 +222,7 @@ export async function POST(request: NextRequest) {
         } catch (err) {
           errores.push({
             index: i,
-            radicado_local: items[i]?.radicado_local || items[i]?.client_uuid || null,
+            radicado_local: items[i]?.radicado_local || items[i]?.client_uuid || items[i]?.local_id || null,
             error: (err as Error).message,
           });
         }

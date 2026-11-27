@@ -1,24 +1,20 @@
-const CACHE_NAME = 'manglar-pwa-v4';
+const CACHE_NAME = 'manglar-pwa-v5';
 
 const APP_SHELL = [
   './',
-  './index.html',
-  './styles.css',
   './manifest.webmanifest',
-  './icons/icon.svg',
+  './brand/logos/vigia-simbolo.svg',
+  './brand/logos/vigia-logo-oscuro.svg',
+  './brand/logos/vigia-logo-claro.svg',
   './images/hero-manglar.jpg',
-  './images/manglar-caribe.jpg',
-  './images/ciencia-ciudadana.jpg',
-  './js/db.js',
-  './js/geo.js',
-  './js/app.js',
   './datos/procesados/sectores_resumen.json',
   './datos/procesados/apis_y_reglas_cra.json',
   './datos/procesados/carbono_plan_validacion.json',
   './datos/procesados/cambios_confirmados.geojson',
   './datos/procesados/parches_riesgo.geojson',
   './datos/procesados/parches_seco_2026.geojson',
-  './datos/procesados/manglar_probable_2025.geojson'
+  './datos/procesados/manglar_probable_2025.geojson',
+  './datos/procesados/prioridades_conservacion_manglar.geojson'
 ];
 
 self.addEventListener('install', (event) => {
@@ -49,11 +45,11 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // API requests: network-first, no stale cache error
-  if (url.pathname.startsWith('/api/')) {
+  // Solicitudes de API (incluyendo /hackaton/api/): Network-first
+  if (url.pathname.includes('/api/')) {
     event.respondWith(
       fetch(request).catch(() =>
-        new Response(JSON.stringify({ offline: true, data: [] }), {
+        new Response(JSON.stringify({ offline: true, error: 'Sin conexión a internet' }), {
           headers: { 'Content-Type': 'application/json' }
         })
       )
@@ -61,11 +57,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // App shell, datos locales y tiles de mapa: cache-first con actualización en segundo plano
+  // App shell, datos GeoJSON y estáticos: Cache-first con revalidación en segundo plano
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) {
-        // Revalidar en background si hay red
         if (url.origin === self.location.origin) {
           fetch(request).then((resp) => {
             if (resp && resp.ok) {
@@ -84,7 +79,7 @@ self.addEventListener('fetch', (event) => {
         return resp;
       }).catch(() => {
         if (request.mode === 'navigate') {
-          return caches.match('/index.html');
+          return caches.match('/hackaton/') || caches.match('./');
         }
         return new Response('', { status: 503, statusText: 'Sin conexión' });
       });

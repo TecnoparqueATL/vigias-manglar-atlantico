@@ -26,7 +26,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { evaluarUbicacionOffline, formatCoordBrand } from '@/lib/geo';
-import { guardarReporteLocal } from '@/lib/indexeddb';
+import { actualizarEstadoReporteLocal, guardarReporteLocal } from '@/lib/indexeddb';
 import type { EvaluacionEspacial, ReporteCiudadano, SectorResumen } from '@/lib/types';
 
 const MapaManglar = dynamic(() => import('./MapaManglar'), {
@@ -435,13 +435,40 @@ export default function FormularioReporte({
       await guardarReporteLocal(reporte);
 
       // Intentar sincronizar en vivo si hay red
-      if (navigator.onLine) {
+      if (typeof navigator !== 'undefined' && navigator.onLine) {
         try {
-          await fetch('/hackaton/api/reportes', {
+          const res = await fetch('/hackaton/api/reportes', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(reporte),
+            body: JSON.stringify({
+              client_uuid: reporte.local_id,
+              radicado_local: reporte.local_id,
+              fecha_hora_local: reporte.created_at,
+              creado_offline_at: reporte.created_at,
+              latitud: reporte.lat,
+              longitud: reporte.lon,
+              precision_gps: reporte.accuracy,
+              categoria: reporte.tipo,
+              tipo: reporte.tipo,
+              descripcion: reporte.descripcion,
+              foto_base64_o_path: reporte.foto_data_url || (reporte.fotos && reporte.fotos[0]) || null,
+              fotos: reporte.fotos,
+              video_data_url: reporte.video_data_url,
+              audio_transcript: reporte.audio_transcript,
+              perfil_actor: reporte.perfil,
+              perfil_usuario: { tipo: reporte.perfil },
+            }),
           });
+          if (res.ok) {
+            const resData = await res.json().catch(() => null);
+            const remoteId = resData?.reporte?.id || resData?.id;
+            await actualizarEstadoReporteLocal(reporte.local_id, {
+              sync_status: 'sincronizado',
+              remote_id: remoteId ? String(remoteId) : undefined,
+            });
+            reporte.sync_status = 'sincronizado';
+            if (remoteId) reporte.remote_id = String(remoteId);
+          }
         } catch {
           // Queda en IndexedDB para sincronización posterior
         }
@@ -458,7 +485,7 @@ export default function FormularioReporte({
       setVideoDuracion(null);
       setTipoAutoDetectado(null);
 
-      const msg = navigator.onLine
+      const msg = reporte.sync_status === 'sincronizado'
         ? '¡Reporte enviado exitosamente a la C.R.A.!'
         : 'Reporte guardado en tu dispositivo. Se transmitirá al recuperar señal.';
       setFeedback(msg);
