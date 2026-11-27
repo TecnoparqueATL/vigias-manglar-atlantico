@@ -10,12 +10,15 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Compass,
   Film,
+  Image as ImageIcon,
   Leaf,
   LocateFixed,
   MapPin,
   Mic,
   MicOff,
+  Navigation,
   Plus,
   Radio,
   RefreshCw,
@@ -25,6 +28,7 @@ import {
   Video,
   Volume2,
 } from 'lucide-react';
+import { extraerMetadatosExif } from '@/lib/exif';
 import { evaluarUbicacionOffline, formatCoordBrand } from '@/lib/geo';
 import { actualizarEstadoReporteLocal, guardarReporteLocal } from '@/lib/indexeddb';
 import type { EvaluacionEspacial, ReporteCiudadano, SectorResumen } from '@/lib/types';
@@ -124,6 +128,13 @@ export default function FormularioReporte({
   const [gpsStatus, setGpsStatus] = useState('Obteniendo GPS...');
   const [buscandoGps, setBuscandoGps] = useState(false);
   const [mostrarMapa, setMostrarMapa] = useState(false);
+  const [origenUbicacion, setOrigenUbicacion] = useState<'gps' | 'foto'>('gps');
+  const [fotoExifData, setFotoExifData] = useState<{
+    lat: number;
+    lon: number;
+    altitud?: number;
+    fechaCaptura?: string;
+  } | null>(null);
 
   // Formulario y Clasificación
   const [tipo, setTipo] = useState('Tala de mangle');
@@ -257,13 +268,20 @@ export default function FormularioReporte({
   };
 
   // Coordenadas
-  const aplicarCoordenadas = (lat: number, lon: number, accuracy: number) => {
+  const aplicarCoordenadas = (
+    lat: number,
+    lon: number,
+    accuracy: number,
+    origen: 'gps' | 'foto' = 'gps',
+    fechaFoto?: string
+  ) => {
     const next = {
       lat: Number(lat.toFixed(4)),
       lon: Number(lon.toFixed(4)),
-      accuracy: Math.round(accuracy || 15),
+      accuracy: Math.round(accuracy || (origen === 'foto' ? 10 : 15)),
     };
     setCoords(next);
+    setOrigenUbicacion(origen);
     const res = evaluarUbicacionOffline({
       lat: next.lat,
       lon: next.lon,
@@ -275,24 +293,30 @@ export default function FormularioReporte({
       riesgoGeojson: riesgoGeo as any,
     });
     setEvalEsp(res);
-    setGpsStatus(`GPS: ${res.sector} (±${next.accuracy}m)`);
+    if (origen === 'foto') {
+      setGpsStatus(`Foto previa: ${res.sector}${fechaFoto ? ` · Captura: ${fechaFoto}` : ''}`);
+    } else {
+      setGpsStatus(`GPS Celular: ${res.sector} (±${next.accuracy}m)`);
+    }
   };
 
   const capturarGps = () => {
+    setOrigenUbicacion('gps');
+    setFotoExifData(null);
     if (!navigator.geolocation) {
-      aplicarCoordenadas(11.0375, -74.864, 25);
+      aplicarCoordenadas(11.0375, -74.864, 25, 'gps');
       return;
     }
     setBuscandoGps(true);
     setGpsStatus('Buscando satélites GPS...');
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        aplicarCoordenadas(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
+        aplicarCoordenadas(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, 'gps');
         setBuscandoGps(false);
       },
       () => {
         // Fallback Mallorquín
-        aplicarCoordenadas(11.0375, -74.864, 30);
+        aplicarCoordenadas(11.0375, -74.864, 30, 'gps');
         setBuscandoGps(false);
       },
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 }
@@ -319,7 +343,28 @@ export default function FormularioReporte({
     const aProcesar = Array.from(files).slice(0, restantes);
     try {
       const nuevas: string[] = [];
+      let exifEncontrado = false;
+
       for (const f of aProcesar) {
+        // Intentar extraer metadatos EXIF si es una foto tomada previamente
+        if (!exifEncontrado) {
+          const meta = await extraerMetadatosExif(f);
+          if (meta && meta.tieneUbicacion && meta.latitud !== undefined && meta.longitud !== undefined) {
+            exifEncontrado = true;
+            setFotoExifData({
+              lat: meta.latitud,
+              lon: meta.longitud,
+              altitud: meta.altitud,
+              fechaCaptura: meta.fechaCaptura,
+            });
+            aplicarCoordenadas(meta.latitud, meta.longitud, 10, 'foto', meta.fechaCaptura);
+            onNotify(
+              `Ubicación detectada en la foto previa: [${meta.latitud}, ${meta.longitud}]. Reporte posicionado en el sitio exacto de la foto.`,
+              'ok'
+            );
+          }
+        }
+
         const compressed = await compressImage(f, 1280, 0.78);
         nuevas.push(compressed);
       }
@@ -331,7 +376,13 @@ export default function FormularioReporte({
   };
 
   const eliminarFoto = (index: number) => {
-    setFotos((prev) => prev.filter((_, i) => i !== index));
+    setFotos((prev) => {
+      const actualizadas = prev.filter((_, i) => i !== index);
+      if (actualizadas.length === 0 && origenUbicacion === 'foto') {
+        capturarGps();
+      }
+      return actualizadas;
+    });
   };
 
   // Manejo de Video (máximo 10 segundos)
@@ -427,7 +478,9 @@ export default function FormularioReporte({
         ia_confidence_score: 88,
         ia_detalle: tipoAutoDetectado
           ? `Clasificado por voz (${tipoAutoDetectado})`
-          : 'Inspección de campo verificada',
+          : origenUbicacion === 'foto'
+            ? 'Georreferenciado con metadatos EXIF de foto previa'
+            : 'Inspección de campo verificada',
         estado_cra: 'recibido',
         sync_status: 'pendiente',
       };
@@ -484,6 +537,8 @@ export default function FormularioReporte({
       setVideoDataUrl(null);
       setVideoDuracion(null);
       setTipoAutoDetectado(null);
+      setFotoExifData(null);
+      setOrigenUbicacion('gps');
 
       const msg = reporte.sync_status === 'sincronizado'
         ? '¡Reporte enviado exitosamente a la C.R.A.!'
@@ -673,29 +728,80 @@ export default function FormularioReporte({
         {/* SUB-MODO A: HASTA 5 FOTOGRAFÍAS */}
         {modoMedia === 'fotos' && (
           <div className="space-y-3">
-            {/* Botón táctil grande para tomar / agregar fotos */}
+            {/* Botones táctiles grandes para tomar / agregar fotos */}
             {fotos.length < 5 && (
-              <label className="flex flex-col items-center justify-center gap-2 p-5 border-2 border-dashed border-emerald-400/80 hover:border-[var(--acento)] bg-emerald-50/40 rounded-2xl cursor-pointer transition min-h-[96px]">
-                <div className="w-12 h-12 rounded-full bg-[var(--acento)]/15 text-[var(--acento)] flex items-center justify-center">
-                  <Camera className="w-6 h-6" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* Opción 1: Cámara en vivo (GPS celular actual) */}
+                <label className="flex items-center gap-3 p-4 border-2 border-emerald-500 bg-emerald-50/60 hover:bg-emerald-100/70 rounded-2xl cursor-pointer transition min-h-[76px] shadow-xs group">
+                  <div className="w-12 h-12 rounded-xl bg-emerald-700 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+                    <Camera className="w-6 h-6" />
+                  </div>
+                  <div className="min-w-0">
+                    <strong className="text-sm font-bold text-slate-900 block truncate">
+                      Tomar foto en vivo
+                    </strong>
+                    <span className="text-xs text-emerald-800 block">
+                      Cámara activa · Ubicación GPS celular
+                    </span>
+                  </div>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handleFotos}
+                    className="hidden"
+                  />
+                </label>
+
+                {/* Opción 2: Foto de Galería (Extrae GPS de la foto si fue tomada antes) */}
+                <label className="flex items-center gap-3 p-4 border-2 border-teal-500 bg-teal-50/60 hover:bg-teal-100/70 rounded-2xl cursor-pointer transition min-h-[76px] shadow-xs group">
+                  <div className="w-12 h-12 rounded-xl bg-teal-700 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+                    <ImageIcon className="w-6 h-6" />
+                  </div>
+                  <div className="min-w-0">
+                    <strong className="text-sm font-bold text-slate-900 block truncate">
+                      Elegir de Galería
+                    </strong>
+                    <span className="text-xs text-teal-800 block">
+                      Foto previa · Extrae GPS del sitio
+                    </span>
+                  </div>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleFotos}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            )}
+
+            {/* Aviso informativo cuando se extrajo la ubicación de una foto previa */}
+            {origenUbicacion === 'foto' && fotoExifData && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-amber-50 border-2 border-amber-300 rounded-2xl text-xs text-amber-950 shadow-xs">
+                <div className="flex items-start gap-2.5">
+                  <Compass className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+                  <div>
+                    <strong className="font-bold text-amber-950 block text-xs sm:text-sm">
+                      Ubicación extraída de la foto previa
+                    </strong>
+                    <span className="text-amber-800 block text-[11px] sm:text-xs">
+                      Coordenadas: {fotoExifData.lat}, {fotoExifData.lon}
+                      {fotoExifData.fechaCaptura ? ` · Tomada: ${fotoExifData.fechaCaptura}` : ''}
+                      {fotoExifData.altitud ? ` · Altitud: ${fotoExifData.altitud}m` : ''}
+                    </span>
+                  </div>
                 </div>
-                <div className="text-center">
-                  <strong className="text-sm font-bold text-slate-900 block">
-                    Tomar o subir foto ({fotos.length}/5 seleccionadas)
-                  </strong>
-                  <span className="text-xs text-slate-500">
-                    Abre la cámara o galería (puedes agregar hasta 5 fotos)
-                  </span>
-                </div>
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  capture="environment"
-                  onChange={handleFotos}
-                  className="hidden"
-                />
-              </label>
+                <button
+                  type="button"
+                  onClick={capturarGps}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-white hover:bg-amber-100 text-amber-900 border border-amber-400 rounded-xl font-bold text-xs transition cursor-pointer shrink-0 shadow-xs"
+                >
+                  <Navigation className="w-3.5 h-3.5 text-amber-700" />
+                  <span>Usar GPS celular en vivo</span>
+                </button>
+              </div>
             )}
 
             {/* Galería de Miniaturas de Fotos con Botón de Eliminar */}
@@ -804,12 +910,23 @@ export default function FormularioReporte({
         </div>
 
         {/* Resumen de Coordenadas */}
-        <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-xs gap-2">
           <div>
-            <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider block">
-              Coordenada Satelital
-            </span>
-            <span className="font-mono font-bold text-slate-900 text-sm">
+            <div className="flex items-center gap-2 mb-1">
+              <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">
+                Coordenada Satelital
+              </span>
+              <span
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
+                  origenUbicacion === 'foto'
+                    ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                    : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                }`}
+              >
+                {origenUbicacion === 'foto' ? 'Metadatos Foto Previa' : 'GPS Celular en Vivo'}
+              </span>
+            </div>
+            <span className="font-mono font-bold text-slate-900 text-sm block">
               {coords ? formatCoordBrand(coords.lat, coords.lon) : 'Capturando posición...'}
             </span>
             <span className="text-[11px] text-slate-500 block">
@@ -819,7 +936,7 @@ export default function FormularioReporte({
 
           {evalEsp && (
             <span
-              className={`text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider ${
+              className={`text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider self-start sm:self-auto ${
                 evalEsp.prioridad === 'ALTA'
                   ? 'bg-red-100 text-red-800'
                   : evalEsp.prioridad === 'MEDIA'
