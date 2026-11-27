@@ -15,22 +15,25 @@ export default function MapaCalorLanding({ reportes, sensores }: MapaCalorLandin
   const layerRef = useRef<L.LayerGroup | null>(null);
 
   useEffect(() => {
-    if (!containerRef.current || mapRef.current) return;
-    const map = L.map(containerRef.current, {
-      center: [10.92, -74.98],
-      zoom: 10,
-      scrollWheelZoom: false,
-    });
+    const el = containerRef.current;
+    if (!el || mapRef.current) return;
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
+    const map = L.map(el, { scrollWheelZoom: false }).setView([10.92, -74.98], 10);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap · C.R.A.',
       maxZoom: 18,
     }).addTo(map);
 
     layerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
 
+    const t1 = setTimeout(() => map.invalidateSize(), 150);
+    const t2 = setTimeout(() => map.invalidateSize(), 600);
+
     return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
       map.remove();
       mapRef.current = null;
       layerRef.current = null;
@@ -39,7 +42,8 @@ export default function MapaCalorLanding({ reportes, sensores }: MapaCalorLandin
 
   useEffect(() => {
     const group = layerRef.current;
-    if (!group) return;
+    const map = mapRef.current;
+    if (!group || !map) return;
     group.clearLayers();
 
     // Halos de mapa de calor para reportes ciudadanos
@@ -47,31 +51,28 @@ export default function MapaCalorLanding({ reportes, sensores }: MapaCalorLandin
       if (!Number.isFinite(r.lat) || !Number.isFinite(r.lon) || (r.lat === 0 && r.lon === 0)) return;
       const isAlta = r.prioridad === 'ALTA';
       const isMedia = r.prioridad === 'MEDIA';
-      const baseColor = isAlta ? '#ef4444' : isMedia ? '#f59e0b' : '#22c55e';
+      const baseColor = isAlta ? '#dc2626' : isMedia ? '#d97706' : '#16a34a';
 
-      // Halo exterior difuso
       L.circle([r.lat, r.lon], {
         radius: isAlta ? 2400 : 1600,
         stroke: false,
         fillColor: baseColor,
-        fillOpacity: 0.14,
+        fillOpacity: 0.16,
       }).addTo(group);
 
-      // Halo medio
       L.circle([r.lat, r.lon], {
         radius: isAlta ? 1200 : 850,
         stroke: false,
         fillColor: baseColor,
-        fillOpacity: 0.28,
+        fillOpacity: 0.30,
       }).addTo(group);
 
-      // Núcleo intenso
       L.circleMarker([r.lat, r.lon], {
         radius: isAlta ? 7 : 5,
         color: '#ffffff',
-        weight: 1,
+        weight: 1.5,
         fillColor: baseColor,
-        fillOpacity: 0.9,
+        fillOpacity: 0.95,
       })
         .bindPopup(
           `<div style="font-size:12px"><strong>${r.tipo}</strong><br/>${r.sector}<br/>Prioridad: <b>${r.prioridad}</b></div>`
@@ -82,7 +83,7 @@ export default function MapaCalorLanding({ reportes, sensores }: MapaCalorLandin
     // Estaciones de sensores IoT
     sensores.forEach((s) => {
       const sColor =
-        s.estado === 'CRITICO' ? '#f43f5e' : s.estado === 'ALERTA' ? '#fbbf24' : '#2dd4bf';
+        s.estado === 'CRITICO' ? '#e11d48' : s.estado === 'ALERTA' ? '#f59e0b' : '#0d9488';
       L.circleMarker([s.lat, s.lon], {
         radius: 6,
         color: '#0f172a',
@@ -95,11 +96,13 @@ export default function MapaCalorLanding({ reportes, sensores }: MapaCalorLandin
         )
         .addTo(group);
     });
+
+    map.invalidateSize();
   }, [reportes, sensores]);
 
   return (
-    <div className="relative z-0 isolate rounded-[14px] overflow-hidden border border-[var(--borde)]">
-      <div ref={containerRef} className="h-[360px] sm:h-[420px] w-full bg-[#0f172a]" />
+    <div className="relative z-0 isolate rounded-[14px] overflow-hidden border border-[var(--borde)] bg-slate-100">
+      <div ref={containerRef} style={{ height: '400px', width: '100%' }} />
     </div>
   );
 }
