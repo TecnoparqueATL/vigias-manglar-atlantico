@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { Layers, Map as MapIcon, ShieldCheck } from 'lucide-react';
+import DatosAbiertosPublicos from '@/components/DatosAbiertosPublicos';
 import TelemetriaCards from '@/components/TelemetriaCards';
 import { useApp } from '@/lib/AppContext';
 import type { SectorResumen } from '@/lib/types';
@@ -177,6 +178,8 @@ export default function MapaView({ sectores, carbonoTotal }: Props) {
           </div>
         </div>
       </div>
+
+      <DatosAbiertosPublicos />
     </section>
   );
 }

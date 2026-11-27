@@ -16,6 +16,7 @@ import {
   Users,
   WifiOff,
 } from 'lucide-react';
+import DatosAbiertosPublicos from '@/components/DatosAbiertosPublicos';
 import type { SectorResumen } from '@/lib/types';
 
 function readJsonSafe<T>(relPath: string, fallback: T): T {
@@ -344,6 +345,9 @@ export default function LandingPage() {
           ))}
         </div>
       </section>
+
+      {/* Datos Abiertos publicos */}
+      <DatosAbiertosPublicos />
     </div>
   );
 }
