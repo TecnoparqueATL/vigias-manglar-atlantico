@@ -77,7 +77,53 @@ export default function VigiasApp({
 
   const refrescarReportes = useCallback(async () => {
     const locales = await listarReportesLocales();
-    setReportes(locales);
+    let remotos: ReporteCiudadano[] = [];
+
+    if (navigator.onLine) {
+      try {
+        const res = await fetch('/hackaton/api/reportes');
+        if (res.ok) {
+          const json = (await res.json()) as {
+            reportes?: Array<Record<string, unknown>>;
+          };
+          remotos = (json.reportes || []).map((r) => {
+            const locId = String(r.radicado_local || r.id || '');
+            return {
+              local_id: locId,
+              remote_id: r.id as string | number,
+              created_at: String(r.timestamp_creacion || r.created_at || new Date().toISOString()),
+              tipo: String(r.categoria || 'otro'),
+              perfil: String(r.perfil_usuario || r.perfil || 'Comunidad'),
+              descripcion: String(r.descripcion || ''),
+              lat: Number(r.latitud ?? r.lat ?? 0),
+              lon: Number(r.longitud ?? r.lon ?? 0),
+              accuracy: Number(r.precision_gps ?? r.accuracy ?? 15),
+              sector: String(r.sector_nombre || r.sector_id || r.sector || 'Atlántico'),
+              prioridad: (String(r.prioridad || 'MEDIA').toUpperCase() as ReporteCiudadano['prioridad']),
+              dentro_manglar: Boolean(r.dentro_poligono ?? r.dentro_manglar),
+              confiabilidad_gps: (String(r.confiabilidad_gps || 'MEDIA').toUpperCase() as ReporteCiudadano['confiabilidad_gps']),
+              foto_data_url: (r.foto_base64_o_path as string) || null,
+              foto_hash: null,
+              ia_confidence_score: Number(r.score_confianza ?? r.ia_confidence_score ?? 75),
+              ia_detalle: String(r.motivo_ia || r.ia_detalle || 'Validado'),
+              estado_cra: String(r.estado_expediente || r.estado || 'recibido'),
+              sync_status: 'sincronizado',
+            };
+          });
+        }
+      } catch {
+        // Fallback offline: mostrar solo locales
+      }
+    }
+
+    const remoteIds = new Set(remotos.map((r) => r.local_id));
+    const pendientesLocales = locales.filter(
+      (l) => l.sync_status === 'pendiente' && !remoteIds.has(l.local_id)
+    );
+    const combinados = [...pendientesLocales, ...remotos].sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+    setReportes(combinados);
   }, []);
 
   const sincronizarPendientes = useCallback(async () => {
@@ -130,7 +176,29 @@ export default function VigiasApp({
         setCambiosGeo(c);
       })
       .catch(() => {});
-  }, [refrescarReportes]);
+
+    if (typeof EventSource === 'undefined') return;
+    const es = new EventSource('/hackaton/api/eventos');
+    const onNuevo = () => {
+      notify('Nuevo reporte recibido en tiempo real.');
+      refrescarReportes();
+    };
+    const onIa = () => {
+      notify('Validación IA completada en un expediente.');
+      refrescarReportes();
+    };
+    const onCambio = () => {
+      notify('Estado de expediente actualizado.');
+      refrescarReportes();
+    };
+    es.addEventListener('nuevo_reporte', onNuevo);
+    es.addEventListener('reporte_validado_ia', onIa);
+    es.addEventListener('cambio_estado', onCambio);
+
+    return () => {
+      es.close();
+    };
+  }, [refrescarReportes, notify]);
 
   const pendingCount = reportes.filter((r) => r.sync_status === 'pendiente').length;
 

@@ -13,6 +13,14 @@ interface TableroCRAProps {
   onNotify: (msg: string, variant?: 'ok' | 'warn' | 'err') => void;
 }
 
+const ESTADOS_BACKEND: Array<{ value: string; label: string }> = [
+  { value: 'recibido', label: 'Recibido' },
+  { value: 'validado', label: 'Validado' },
+  { value: 'en_inspeccion', label: 'En inspección' },
+  { value: 'atendido', label: 'Atendido' },
+  { value: 'descartado', label: 'Descartado' },
+];
+
 export default function TableroCRA({
   reportes,
   reglasCra,
@@ -22,15 +30,6 @@ export default function TableroCRA({
   const [modalRep, setModalRep] = useState<ReporteCiudadano | null>(null);
   const [filtroSector, setFiltroSector] = useState('');
 
-  const estados = reglasCra?.estados_flujo_cra || [
-    'Propuesta',
-    'En revisión',
-    'Con observaciones',
-    'Aprobada',
-    'En ejecución',
-    'Cerrada',
-  ];
-
   const filtrados = filtroSector
     ? reportes.filter((r) => r.sector === filtroSector)
     : reportes;
@@ -38,12 +37,34 @@ export default function TableroCRA({
   const pendientes = reportes.filter((r) => r.sync_status === 'pendiente').length;
   const prioridadAlta = reportes.filter((r) => r.prioridad === 'ALTA').length;
   const validados = reportes.filter((r) =>
-    ['En revisión', 'Aprobada', 'En ejecución'].includes(r.estado_cra)
+    ['validado', 'en_inspeccion', 'atendido', 'En revisión', 'Aprobada', 'En ejecución'].includes(
+      r.estado_cra
+    )
   ).length;
 
-  const cambiarEstado = async (id: string, nuevoEstado: string) => {
-    await actualizarEstadoReporteLocal(id, { estado_cra: nuevoEstado });
-    onNotify(`Estado actualizado a: ${nuevoEstado}`);
+  const cambiarEstado = async (rep: ReporteCiudadano, nuevoEstado: string) => {
+    const targetId = rep.remote_id ?? rep.local_id;
+    let syncedRemote = false;
+
+    if (navigator.onLine && rep.remote_id !== undefined) {
+      try {
+        const res = await fetch(`/hackaton/api/reportes/${encodeURIComponent(String(targetId))}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ estado: nuevoEstado }),
+        });
+        if (res.ok) syncedRemote = true;
+      } catch {
+        // Fallback local si hay error de red
+      }
+    }
+
+    await actualizarEstadoReporteLocal(rep.local_id, { estado_cra: nuevoEstado });
+    onNotify(
+      syncedRemote
+        ? `Estado sincronizado con C.R.A.: ${nuevoEstado}`
+        : `Estado actualizado localmente: ${nuevoEstado}`
+    );
     await onRefresh();
   };
 
@@ -162,13 +183,17 @@ export default function TableroCRA({
                     <td className="p-2.5 font-bold">{r.ia_confidence_score}/100</td>
                     <td className="p-2.5">
                       <select
-                        value={r.estado_cra}
-                        onChange={(e) => cambiarEstado(r.local_id, e.target.value)}
+                        value={
+                          ESTADOS_BACKEND.some((e) => e.value === r.estado_cra)
+                            ? r.estado_cra
+                            : 'recibido'
+                        }
+                        onChange={(e) => cambiarEstado(r, e.target.value)}
                         className="bg-white border border-[#cfd8d0] rounded px-2 py-1 text-xs block mb-1.5"
                       >
-                        {estados.map((est) => (
-                          <option key={est} value={est}>
-                            {est}
+                        {ESTADOS_BACKEND.map((est) => (
+                          <option key={est.value} value={est.value}>
+                            {est.label}
                           </option>
                         ))}
                       </select>
@@ -264,33 +289,33 @@ export default function TableroCRA({
                 <button
                   type="button"
                   onClick={async () => {
-                    await cambiarEstado(modalRep.local_id, 'Aprobada');
+                    await cambiarEstado(modalRep, 'validado');
                     setModalRep(null);
                   }}
                   className="inline-flex items-center gap-1 bg-[#4b9e55] text-white font-bold px-3 py-1.5 rounded-md cursor-pointer"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  Aprobar
+                  Validar Expediente
                 </button>
                 <button
                   type="button"
                   onClick={async () => {
-                    await cambiarEstado(modalRep.local_id, 'En revisión');
+                    await cambiarEstado(modalRep, 'en_inspeccion');
                     setModalRep(null);
                   }}
                   className="bg-[#ecb338] text-[#191612] font-bold px-3 py-1.5 rounded-md cursor-pointer"
                 >
-                  En revisión
+                  En inspección
                 </button>
                 <button
                   type="button"
                   onClick={async () => {
-                    await cambiarEstado(modalRep.local_id, 'Cerrada');
+                    await cambiarEstado(modalRep, 'atendido');
                     setModalRep(null);
                   }}
                   className="border border-[#e2e8e2] text-[#253526] font-bold px-3 py-1.5 rounded-md cursor-pointer"
                 >
-                  Cerrar expediente
+                  Marcar Atendido
                 </button>
               </div>
             </div>

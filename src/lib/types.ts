@@ -31,6 +31,7 @@ export interface EvaluacionEspacial {
 
 export interface ReporteCiudadano {
   local_id: string;
+  remote_id?: string | number;
   created_at: string;
   tipo: string;
   perfil: string;
