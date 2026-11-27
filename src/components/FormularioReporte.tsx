@@ -128,6 +128,9 @@ export default function FormularioReporte({
   // Formulario y Clasificación
   const [tipo, setTipo] = useState('Tala de mangle');
   const [tipoAutoDetectado, setTipoAutoDetectado] = useState<string | null>(null);
+  const [clasificandoIA, setClasificandoIA] = useState(false);
+  const [explicacionIA, setExplicacionIA] = useState<string | null>(null);
+  const [modeloUsadoIA, setModeloUsadoIA] = useState<string | null>(null);
   const [perfil, setPerfil] = useState('Pescador / Comunidad local');
   const [descripcion, setDescripcion] = useState('');
 
@@ -188,12 +191,45 @@ export default function FormularioReporte({
 
         recog.onend = () => {
           setGrabandoVoz(false);
+          const txt = (document.getElementById('reporte-descripcion') as HTMLTextAreaElement)?.value;
+          if (txt && txt.trim().length >= 4) {
+            clasificarVozConIA(txt);
+          }
         };
 
         recognitionRef.current = recog;
       }
     }
   }, []);
+
+  const clasificarVozConIA = async (texto: string) => {
+    if (!texto || texto.trim().length < 4) return;
+    setClasificandoIA(true);
+    try {
+      const res = await fetch('/hackaton/api/ia/clasificar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ texto }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.ok && data.categoria) {
+          setTipo(data.categoria);
+          setTipoAutoDetectado(data.categoria);
+          setExplicacionIA(data.resumen_ia || null);
+          setModeloUsadoIA(data.modelo || 'DeepSeek AI');
+          if (data.prioridad && evalEsp) {
+            setEvalEsp((prev) => (prev ? { ...prev, prioridad: data.prioridad } : null));
+          }
+          onNotify(`IA clasificó: ${data.categoria}`, 'ok');
+        }
+      }
+    } catch {
+      // Fallback ya operó
+    } finally {
+      setClasificandoIA(false);
+    }
+  };
 
   const toggleGrabacionVoz = () => {
     if (!recognitionRef.current) {
@@ -205,7 +241,10 @@ export default function FormularioReporte({
     if (grabandoVoz) {
       recog.stop();
       setGrabandoVoz(false);
-      onNotify('Grabación de voz finalizada.', 'ok');
+      onNotify('Grabación finalizada. Consultando IA DeepSeek...', 'ok');
+      if (descripcion && descripcion.trim().length >= 4) {
+        clasificarVozConIA(descripcion);
+      }
     } else {
       try {
         recog.start();
@@ -489,8 +528,14 @@ export default function FormularioReporte({
           {/* Campo de Texto con Transcripción en Vivo */}
           <div className="relative">
             <textarea
+              id="reporte-descripcion"
               rows={2}
               value={descripcion}
+              onBlur={(e) => {
+                if (e.target.value.trim().length >= 4) {
+                  clasificarVozConIA(e.target.value);
+                }
+              }}
               onChange={(e) => {
                 setDescripcion(e.target.value);
                 const detectada = extraerCategoriaDeTexto(e.target.value);
@@ -504,14 +549,31 @@ export default function FormularioReporte({
             />
           </div>
 
-          {/* Insignia de Extracción Automática de Categoría */}
-          {tipoAutoDetectado && (
-            <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-900 p-2.5 rounded-xl text-xs font-bold animate-fadeIn">
-              <Sparkles className="w-4 h-4 text-[var(--acento)] shrink-0" />
-              <span>Detectado automáticamente de tu voz: </span>
-              <span className="underline decoration-2 decoration-[var(--acento)]">
-                {tipoAutoDetectado}
-              </span>
+          {/* Estado de Análisis IA en Tiempo Real */}
+          {clasificandoIA && (
+            <div className="flex items-center gap-2 bg-cyan-50 border border-cyan-200 text-cyan-900 p-3 rounded-2xl text-xs font-bold animate-pulse">
+              <Sparkles className="w-4 h-4 text-cyan-700 animate-spin shrink-0" />
+              <span>Inteligencia Artificial analizando relato por voz para clasificar la amenaza...</span>
+            </div>
+          )}
+
+          {/* Insignia de Clasificación por IA */}
+          {tipoAutoDetectado && !clasificandoIA && (
+            <div className="bg-emerald-50 border border-emerald-200 text-emerald-950 p-3.5 rounded-2xl text-xs space-y-1.5 animate-fadeIn">
+              <div className="flex items-center justify-between flex-wrap gap-1">
+                <span className="font-bold flex items-center gap-1.5 text-emerald-900 text-xs sm:text-sm">
+                  <Sparkles className="w-4 h-4 text-[var(--acento)] shrink-0" />
+                  Clasificado por IA ({modeloUsadoIA || 'DeepSeek AI'}):
+                </span>
+                <span className="bg-emerald-200 text-emerald-950 px-2.5 py-0.5 rounded-full font-black text-xs">
+                  {tipoAutoDetectado}
+                </span>
+              </div>
+              {explicacionIA && (
+                <p className="text-emerald-800 text-xs font-medium italic">
+                  "{explicacionIA}"
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -546,18 +608,18 @@ export default function FormularioReporte({
 
       {/* SECCIÓN 2: EVIDENCIA MULTIMEDIA (HASTA 5 FOTOS O VIDEO DE 10 SEGUNDOS) */}
       <div className="bg-white border border-slate-200 rounded-3xl p-4 sm:p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-2">
           <div className="flex items-center gap-2">
             <Camera className="w-5 h-5 text-[var(--acento)]" />
             <h2 className="text-base sm:text-lg font-black text-slate-900">
               2. Evidencia Multimedia
             </h2>
           </div>
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+          <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setModoMedia('fotos')}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition ${
+              className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition min-h-[38px] cursor-pointer ${
                 modoMedia === 'fotos'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-500 hover:text-slate-900'
@@ -569,7 +631,7 @@ export default function FormularioReporte({
             <button
               type="button"
               onClick={() => setModoMedia('video')}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition ${
+              className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition min-h-[38px] cursor-pointer ${
                 modoMedia === 'video'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-500 hover:text-slate-900'
