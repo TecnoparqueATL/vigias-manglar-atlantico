@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import {
   AlertTriangle,
+  Anchor,
   Award,
   Camera,
   CheckCircle2,
@@ -16,21 +17,26 @@ import {
   Leaf,
   LocateFixed,
   MapPin,
+  MessageSquare,
   Mic,
   MicOff,
   Navigation,
+  Phone,
   Plus,
   Radio,
   RefreshCw,
   Save,
+  Send,
   Sparkles,
   Trash2,
   Video,
   Volume2,
+  X,
 } from 'lucide-react';
 import { extraerMetadatosExif } from '@/lib/exif';
 import { evaluarUbicacionOffline, formatCoordBrand } from '@/lib/geo';
 import { actualizarEstadoReporteLocal, guardarReporteLocal } from '@/lib/indexeddb';
+import { PUNTOS_REFERENCIA_PESQUEROS, PuntoReferenciaPesquero } from '@/lib/pescadores';
 import type { EvaluacionEspacial, ReporteCiudadano, SectorResumen } from '@/lib/types';
 
 const MapaManglar = dynamic(() => import('./MapaManglar'), {
@@ -46,6 +52,7 @@ interface FormularioReporteProps {
   sectores: SectorResumen[];
   manglarGeo?: GeoJSON.GeoJsonObject | null;
   riesgoGeo?: GeoJSON.GeoJsonObject | null;
+  prioridadesGeo?: GeoJSON.GeoJsonObject | null;
   totalReportes?: number;
   reportes?: ReporteCiudadano[];
   reglasCra?: unknown;
@@ -115,6 +122,7 @@ export default function FormularioReporte({
   sectores,
   manglarGeo = null,
   riesgoGeo = null,
+  prioridadesGeo = null,
   totalReportes = 0,
   reportes = [],
   onSaved,
@@ -144,6 +152,94 @@ export default function FormularioReporte({
   const [modeloUsadoIA, setModeloUsadoIA] = useState<string | null>(null);
   const [perfil, setPerfil] = useState('Pescador / Comunidad local');
   const [descripcion, setDescripcion] = useState('');
+
+  // Modalidad: Móvil GPS vs Pescador 2G / Caseta Comunitaria
+  const [canalReporte, setCanalReporte] = useState<'movil' | 'pescador_2g'>('movil');
+  const [puntoPesqueroId, setPuntoPesqueroId] = useState<string>('tajamar_bocas_ceniza');
+  const [nombrePescador, setNombrePescador] = useState('');
+  const [telefonoPescador, setTelefonoPescador] = useState('');
+  const [simulandoSms, setSimulandoSms] = useState(false);
+  const [smsModalRespuesta, setSmsModalRespuesta] = useState<{
+    codigo: string;
+    mensaje: string;
+    sector: string;
+  } | null>(null);
+
+  // Selección de Punto de Referencia Pesquero (Toponimia Tradicional de Manglares)
+  const handleSeleccionarPuntoPesquero = (id: string) => {
+    setPuntoPesqueroId(id);
+    const p = PUNTOS_REFERENCIA_PESQUEROS.find((item) => item.id === id);
+    if (p) {
+      aplicarCoordenadas(p.lat, p.lon, 25, 'gps');
+      onNotify(`Ubicado en punto pesquero: ${p.nombre}`, 'ok');
+    }
+  };
+
+  // Radicación asistida vía Canal SMS 2G / Celular Básico
+  const handleEnviarSmsSimulado = async () => {
+    if (!descripcion || descripcion.trim().length < 4) {
+      onNotify('Por favor dicta o escribe la novedad observada por el pescador.', 'warn');
+      return;
+    }
+    setSimulandoSms(true);
+    try {
+      const p =
+        PUNTOS_REFERENCIA_PESQUEROS.find((item) => item.id === puntoPesqueroId) ||
+        PUNTOS_REFERENCIA_PESQUEROS[0];
+      const res = await fetch('/hackaton/api/sms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          telefono: telefonoPescador || '+57 300 000 0000',
+          remitente: nombrePescador || 'Pescador Artesanal',
+          texto: descripcion,
+          punto_id: p.id,
+        }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        if (data.ok) {
+          setSmsModalRespuesta({
+            codigo: data.expediente_codigo,
+            mensaje: data.mensaje_sms_respuesta,
+            sector: data.sector,
+          });
+          onNotify(`Denuncia radicada vía SMS 2G: ${data.expediente_codigo}`, 'ok');
+          setDescripcion('');
+          if (onReporteCreado) await onReporteCreado();
+          if (onSaved) {
+            const fakeRep: ReporteCiudadano = {
+              local_id: `sms-${data.reporte_id}`,
+              remote_id: String(data.reporte_id),
+              created_at: new Date().toISOString(),
+              tipo: data.categoria_detectada,
+              perfil: 'Pescador artesanal (Línea SMS 2G / Celular básico)',
+              descripcion: `[Canal SMS 2G] ${descripcion}`,
+              lat: data.coordenadas.lat,
+              lon: data.coordenadas.lon,
+              accuracy: 35,
+              sector: data.sector,
+              prioridad: data.prioridad,
+              dentro_manglar: true,
+              confiabilidad_gps: 'ALTA',
+              foto_data_url: null,
+              foto_hash: null,
+              ia_confidence_score: 90,
+              ia_detalle: 'Radicado vía SMS 2G / Caseta de pescadores',
+              estado_cra: 'recibido',
+              sync_status: 'sincronizado',
+            };
+            await onSaved(fakeRep);
+          }
+        }
+      }
+    } catch {
+      onNotify('Error al procesar la denuncia SMS.', 'err');
+    } finally {
+      setSimulandoSms(false);
+    }
+  };
 
   // Grabación / Dictado por Voz (Web Speech API)
   const [grabandoVoz, setGrabandoVoz] = useState(false);
@@ -291,6 +387,8 @@ export default function FormularioReporte({
       manglarGeojson: manglarGeo as any,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       riesgoGeojson: riesgoGeo as any,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      prioridadesGeojson: prioridadesGeo as any,
     });
     setEvalEsp(res);
     if (origen === 'foto') {
@@ -299,6 +397,25 @@ export default function FormularioReporte({
       setGpsStatus(`GPS Celular: ${res.sector} (±${next.accuracy}m)`);
     }
   };
+
+  // Re-evaluar ubicación al cargar polígonos de prioridades de conservación C.R.A.
+  useEffect(() => {
+    if (coords && prioridadesGeo) {
+      const res = evaluarUbicacionOffline({
+        lat: coords.lat,
+        lon: coords.lon,
+        accuracy: coords.accuracy,
+        sectores: sectores || [],
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        manglarGeojson: manglarGeo as any,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        riesgoGeojson: riesgoGeo as any,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        prioridadesGeojson: prioridadesGeo as any,
+      });
+      setEvalEsp(res);
+    }
+  }, [prioridadesGeo]);
 
   const capturarGps = () => {
     setOrigenUbicacion('gps');
@@ -457,15 +574,27 @@ export default function FormularioReporte({
       const fotoPrincipal = fotos[0] || null;
       const fotoHash = fotoPrincipal ? simpleHash(fotoPrincipal) : null;
 
+      const perfilFinal =
+        canalReporte === 'pescador_2g'
+          ? 'Pescador artesanal (SMS 2G)'
+          : perfil;
+
+      const descFinal =
+        canalReporte === 'pescador_2g' && (nombrePescador || telefonoPescador)
+          ? `[Pescador: ${nombrePescador || 'Anónimo'} · Cel 2G: ${telefonoPescador || 'N/D'}] ${
+              descripcion || (tipoAutoDetectado ? `Reporte de ${tipoAutoDetectado}` : 'Novedad en manglar')
+            }`
+          : descripcion || (tipoAutoDetectado ? `Reporte rápido de ${tipoAutoDetectado}` : 'Reporte sin detalle');
+
       const reporte: ReporteCiudadano = {
         local_id: `rep_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
         created_at: new Date().toISOString(),
         tipo,
-        perfil,
-        descripcion: descripcion || (tipoAutoDetectado ? `Reporte rápido de ${tipoAutoDetectado}` : 'Reporte sin detalle'),
+        perfil: perfilFinal,
+        descripcion: descFinal,
         lat: activeCoords.lat,
         lon: activeCoords.lon,
-        accuracy: activeCoords.accuracy,
+        accuracy: canalReporte === 'pescador_2g' ? 35 : activeCoords.accuracy,
         sector: activeEval.sector,
         prioridad: activeEval.prioridad || 'MEDIA',
         dentro_manglar: activeEval.dentro_manglar,
@@ -475,10 +604,13 @@ export default function FormularioReporte({
         video_data_url: videoDataUrl || undefined,
         audio_transcript: descripcion || undefined,
         foto_hash: fotoHash,
-        ia_confidence_score: 88,
-        ia_detalle: tipoAutoDetectado
-          ? `Clasificado por voz (${tipoAutoDetectado})`
-          : origenUbicacion === 'foto'
+        ia_confidence_score: canalReporte === 'pescador_2g' ? 92 : 88,
+        ia_detalle:
+          canalReporte === 'pescador_2g'
+            ? 'Radicado vía Canal Pescadores 2G / Caseta de desembarque'
+            : tipoAutoDetectado
+            ? `Clasificado por voz (${tipoAutoDetectado})`
+            : origenUbicacion === 'foto'
             ? 'Georreferenciado con metadatos EXIF de foto previa'
             : 'Inspección de campo verificada',
         estado_cra: 'recibido',
@@ -559,6 +691,137 @@ export default function FormularioReporte({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 max-w-4xl mx-auto pb-6">
+      {/* SELECTOR DE MODALIDAD: SMARTPHONE vs PESCADOR 2G / CASETA COMUNITARIA */}
+      <div className="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-xs space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-[var(--acento)] flex items-center justify-center shrink-0">
+              <Radio className="w-5 h-5" />
+            </div>
+            <div>
+              <strong className="text-sm font-black text-slate-900 block">
+                Canal de Inclusión Tecnológica:
+              </strong>
+              <span className="text-xs text-slate-500">
+                Selecciona según el tipo de dispositivo de quien realiza la denuncia
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-2xl self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => setCanalReporte('movil')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                canalReporte === 'movil'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Camera className="w-3.5 h-3.5" />
+              <span>Smartphones</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setCanalReporte('pescador_2g');
+                handleSeleccionarPuntoPesquero(puntoPesqueroId);
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                canalReporte === 'pescador_2g'
+                  ? 'bg-[var(--acento)] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Radio className="w-3.5 h-3.5" />
+              <span>Pescadores 2G / Caseta</span>
+            </button>
+          </div>
+        </div>
+
+        {/* MODO PESCADOR 2G / CASETA DE DESEMBARQUE */}
+        {canalReporte === 'pescador_2g' && (
+          <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-3.5 text-xs animate-fadeIn">
+            <div className="flex items-start gap-2.5">
+              <Anchor className="w-4 h-4 text-emerald-800 shrink-0 mt-0.5" />
+              <div>
+                <strong className="text-emerald-950 font-bold block text-xs">
+                  Canal Asistido para Pescadores de Bajos Recursos (Sin Celular Moderno ni Cámara)
+                </strong>
+                <p className="text-emerald-800 text-[11px] mt-0.5">
+                  Diseñado para teléfonos 2G ('flechas'), denuncias verbales en casetas de desembarque pesquero o SMS tradicional. Ubica el reporte mediante la toponimia tradicional de manglares sin requerir GPS ni fotos.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-emerald-200/60">
+              {/* Punto de Referencia Pesquero */}
+              <div className="sm:col-span-1">
+                <label className="text-[10px] font-bold text-emerald-900 uppercase tracking-wider block mb-1">
+                  Punto de Referencia Pesquero:
+                </label>
+                <select
+                  value={puntoPesqueroId}
+                  onChange={(e) => handleSeleccionarPuntoPesquero(e.target.value)}
+                  className="w-full bg-white border border-emerald-300 rounded-xl px-2.5 py-2 text-xs text-slate-900 font-medium focus:outline-none"
+                >
+                  {PUNTOS_REFERENCIA_PESQUEROS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.nombre} ({p.sector_nombre.split('–')[0].trim()})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Nombre del Pescador / Canoa */}
+              <div>
+                <label className="text-[10px] font-bold text-emerald-900 uppercase tracking-wider block mb-1">
+                  Nombre del Pescador o Canoa:
+                </label>
+                <input
+                  type="text"
+                  value={nombrePescador}
+                  onChange={(e) => setNombrePescador(e.target.value)}
+                  placeholder="Ej. Don Pedro / Canoa La Fe"
+                  className="w-full bg-white border border-emerald-300 rounded-xl px-2.5 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none"
+                />
+              </div>
+
+              {/* Celular 2G del Pescador */}
+              <div>
+                <label className="text-[10px] font-bold text-emerald-900 uppercase tracking-wider block mb-1">
+                  Celular 2G ('Flecha') para SMS:
+                </label>
+                <input
+                  type="tel"
+                  value={telefonoPescador}
+                  onChange={(e) => setTelefonoPescador(e.target.value)}
+                  placeholder="Ej. 301 234 5678"
+                  className="w-full bg-white border border-emerald-300 rounded-xl px-2.5 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Botón de prueba / simulación de SMS 2G */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-2 border-t border-emerald-200/60">
+              <span className="text-[11px] text-emerald-800">
+                Puedes dictar o escribir la denuncia abajo y probar el canal SMS 2G oficial.
+              </span>
+              <button
+                type="button"
+                onClick={handleEnviarSmsSimulado}
+                disabled={simulandoSms}
+                className="w-full sm:w-auto min-h-[38px] px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs disabled:opacity-50"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>{simulandoSms ? 'Transmitiendo SMS...' : 'Simular Envío vía SMS 2G'}</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* SECCIÓN 1: DICTADO POR VOZ Y EXTRACCIÓN AUTOMÁTICA (ERGONOMÍA CONDUCCIÓN / MANOS OCUPADAS) */}
       <div className="bg-white border border-slate-200 rounded-3xl p-4 sm:p-6 shadow-sm space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -697,6 +960,15 @@ export default function FormularioReporte({
               2. Evidencia Multimedia
             </h2>
           </div>
+
+        {canalReporte === 'pescador_2g' && (
+          <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 text-xs text-emerald-950 flex items-center gap-2">
+            <Radio className="w-4 h-4 text-emerald-700 shrink-0" />
+            <span>
+              <strong>Modalidad Pescador 2G activa:</strong> Las fotos y videos son totalmente opcionales. El reporte se procesa válidamente con el testimonio oral o escrito y el punto de referencia pesquero.
+            </span>
+          </div>
+        )}
           <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl w-full sm:w-auto">
             <button
               type="button"
@@ -949,6 +1221,39 @@ export default function FormularioReporte({
           )}
         </div>
 
+        {/* Notificación oficial de Segmentación C.R.A. (Resolución 1263 / 2018) */}
+        {evalEsp?.prioridad_cra && (
+          <div className="bg-emerald-50 border border-emerald-200/90 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-800 shrink-0">
+                <Leaf className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="block font-black text-emerald-950 text-xs">
+                  Segmentación Oficial C.R.A. (Res. 1263 / 2018)
+                </span>
+                <span className="text-emerald-800 text-[11px]">
+                  Prioridad <b>{evalEsp.prioridad_cra}</b> · Acción:{' '}
+                  <b>{evalEsp.accion_conservacion || 'Preservación'}</b>
+                  {evalEsp.unidad_hidrografica ? ` · ${evalEsp.unidad_hidrografica}` : ''}
+                  {evalEsp.escenario_cra ? ` (${evalEsp.escenario_cra})` : ''}
+                </span>
+              </div>
+            </div>
+            <span
+              className={`text-[10px] font-mono font-bold px-2.5 py-1 rounded-full uppercase tracking-wider self-start sm:self-auto shrink-0 ${
+                evalEsp.prioridad_cra.toLowerCase().includes('alt')
+                  ? 'bg-red-600 text-white'
+                  : evalEsp.prioridad_cra.toLowerCase().includes('med')
+                  ? 'bg-amber-600 text-white'
+                  : 'bg-emerald-700 text-white'
+              }`}
+            >
+              Zona C.R.A. {evalEsp.prioridad_cra}
+            </span>
+          </div>
+        )}
+
         {/* Mini-mapa colapsable opcional */}
         <div>
           <button
@@ -968,6 +1273,7 @@ export default function FormularioReporte({
               <MapaManglar
                 mode="mini"
                 manglarGeo={manglarGeo}
+                prioridadesGeo={prioridadesGeo}
                 markerPos={coords ? [coords.lat, coords.lon] : null}
                 onMarkerDrag={(lat, lon) => aplicarCoordenadas(lat, lon, coords?.accuracy ?? 15)}
               />
@@ -1011,6 +1317,56 @@ export default function FormularioReporte({
           </div>
         )}
       </div>
+
+      {/* Modal de Simulación: Confirmación SMS 2G en Celular Básico */}
+      {smsModalRespuesta && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-slate-900 text-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-700 animate-scaleUp">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+              <div className="flex items-center gap-2">
+                <MessageSquare className="w-5 h-5 text-emerald-400" />
+                <span className="font-bold text-sm text-emerald-400">
+                  Mensaje SMS 2G de Confirmación
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSmsModalRespuesta(null)}
+                className="p-1 text-slate-400 hover:text-white rounded-full hover:bg-white/10 transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="bg-slate-800 p-4 rounded-2xl border border-slate-700 font-mono text-xs text-slate-200 space-y-2">
+              <span className="text-[10px] text-emerald-400 font-bold block uppercase tracking-wider">
+                SMS entrante desde línea oficial C.R.A. (85272):
+              </span>
+              <p className="text-white leading-relaxed">"{smsModalRespuesta.mensaje}"</p>
+            </div>
+
+            <div className="text-[11px] text-slate-400 space-y-1">
+              <p>
+                <strong>Radicado:</strong> {smsModalRespuesta.codigo}
+              </p>
+              <p>
+                <strong>Sector Asignado:</strong> {smsModalRespuesta.sector}
+              </p>
+              <p className="text-[10px] text-slate-500">
+                El pescador artesanal recibe este mensaje de texto gratuito en su teléfono 2G sin consumir datos ni saldo.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSmsModalRespuesta(null)}
+              className="w-full min-h-[42px] bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl font-bold text-xs transition cursor-pointer"
+            >
+              Entendido
+            </button>
+          </div>
+        </div>
+      )}
     </form>
   );
 }

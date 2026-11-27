@@ -9,8 +9,15 @@ interface Props {
 }
 
 export default function ReportarView({ sectores }: Props) {
-  const { reportes, manglarGeo, riesgoGeo, refrescarReportes, sincronizarPendientes, notify } =
-    useApp();
+  const {
+    reportes,
+    manglarGeo,
+    riesgoGeo,
+    prioridadesGeo,
+    refrescarReportes,
+    sincronizarPendientes,
+    notify,
+  } = useApp();
 
   const handleSaved = async (_reporte: ReporteCiudadano) => {
     if (typeof navigator !== 'undefined' && navigator.onLine) {
@@ -28,6 +35,7 @@ export default function ReportarView({ sectores }: Props) {
         sectores={sectores}
         manglarGeo={manglarGeo}
         riesgoGeo={riesgoGeo}
+        prioridadesGeo={prioridadesGeo}
         totalReportes={reportes.length}
         reportes={reportes}
         onSaved={handleSaved}

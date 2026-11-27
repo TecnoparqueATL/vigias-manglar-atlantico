@@ -73,25 +73,53 @@ function calcularEstres(
   return { indice_estres: score, nivel_alerta_clima: nivel };
 }
 
+const VC_KEY = process.env.VISUAL_CROSSING_KEY || 'HR9CTUZ2FGYPAQ6CMQT3NUD9J';
+
 async function fetchSectorLive(sec: SectorCoord): Promise<TelemetriaSector> {
-  const weatherUrl =
-    `https://api.open-meteo.com/v1/forecast?latitude=${sec.lat}&longitude=${sec.lon}` +
-    `&current=temperature_2m,relative_humidity_2m,precipitation,surface_pressure,wind_speed_10m,direct_normal_irradiance` +
-    `&timezone=America%2FBogota`;
+  const vcUrl = `https://weather.visualcrossing.com/VisualCrossingWebServices/rest/services/timeline/${sec.lat},${sec.lon}?unitGroup=metric&key=${VC_KEY}&contentType=json`;
 
   const marineUrl =
     `https://marine-api.open-meteo.com/v1/marine?latitude=${sec.lat}&longitude=${sec.lon}` +
     `&current=wave_height,wave_direction,wave_period,wind_wave_height&timezone=America%2FBogota`;
 
-  const [wRes, mRes] = await Promise.allSettled([
-    fetch(weatherUrl, { signal: AbortSignal.timeout(7000) }).then((r) => r.json()),
-    fetch(marineUrl, { signal: AbortSignal.timeout(7000) }).then((r) => r.json()),
+  const openMeteoFallbackUrl =
+    `https://api.open-meteo.com/v1/forecast?latitude=${sec.lat}&longitude=${sec.lon}` +
+    `&current=temperature_2m,relative_humidity_2m,precipitation,surface_pressure,wind_speed_10m,direct_normal_irradiance` +
+    `&timezone=America%2FBogota`;
+
+  const [vcRes, mRes] = await Promise.allSettled([
+    fetch(vcUrl, { signal: AbortSignal.timeout(6000) }).then((r) => (r.ok ? r.json() : null)),
+    fetch(marineUrl, { signal: AbortSignal.timeout(6000) }).then((r) => (r.ok ? r.json() : null)),
   ]);
 
-  const wCur =
-    wRes.status === 'fulfilled' && wRes.value?.current
-      ? (wRes.value.current as Record<string, unknown>)
-      : {};
+  let wCur: Record<string, unknown> = {};
+  let fuenteClima = 'Visual Crossing Weather API (Estaciones SKBQ / Satélite)';
+
+  if (vcRes.status === 'fulfilled' && vcRes.value?.currentConditions) {
+    const cc = vcRes.value.currentConditions as Record<string, unknown>;
+    wCur = {
+      temperature_2m: cc.temp,
+      relative_humidity_2m: cc.humidity,
+      precipitation: cc.precip ?? 0,
+      surface_pressure: cc.pressure,
+      wind_speed_10m: cc.windspeed,
+      direct_normal_irradiance: cc.solarradiation ?? 0,
+      uvindex: cc.uvindex,
+      conditions: cc.conditions,
+    };
+  } else {
+    // Fallback a Open-Meteo
+    try {
+      const om = await fetch(openMeteoFallbackUrl, { signal: AbortSignal.timeout(6000) }).then((r) => r.json());
+      if (om?.current) {
+        wCur = om.current as Record<string, unknown>;
+        fuenteClima = 'Open-Meteo Weather API (Fallback)';
+      }
+    } catch {
+      // Ignorar fallback error
+    }
+  }
+
   const mCur =
     mRes.status === 'fulfilled' && mRes.value?.current
       ? (mRes.value.current as Record<string, unknown>)
@@ -115,7 +143,7 @@ async function fetchSectorLive(sec: SectorCoord): Promise<TelemetriaSector> {
     oleaje_direccion: mCur.wave_direction != null ? Number(mCur.wave_direction) : null,
     indice_estres,
     nivel_alerta_clima,
-    fuente: 'Open-Meteo Weather + Marine API',
+    fuente: `${fuenteClima} + Open-Meteo Marine`,
   };
 
   try {

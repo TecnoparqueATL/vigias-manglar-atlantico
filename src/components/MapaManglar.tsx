@@ -173,17 +173,30 @@ export default function MapaManglar({
         const l = L.geoJSON(prioridadesGeo, {
           style: (f) => {
             const prio = String(f?.properties?.prioridad || f?.properties?.nivel || '').toLowerCase();
-            const color = prio.includes('alt')
-              ? '#dc2626'
-              : prio.includes('medi')
-              ? '#ea580c'
-              : '#16a34a';
-            return { color, fillColor: color, weight: 1.5, fillOpacity: 0.4 };
+            const color =
+              prio.includes('alto') || prio.includes('alta')
+                ? '#dc2626'
+                : prio.includes('medio') || prio.includes('media')
+                ? '#ea580c'
+                : '#16a34a';
+            return { color, weight: 1.5, fillOpacity: 0.38 };
           },
           onEachFeature: (f, layer) => {
             const p = (f.properties || {}) as Record<string, unknown>;
+            const prio = String(p.prioridad || p.nivel || 'N/D');
+            const accion = String(p.accion || p.accion_conservacion || 'Conservación');
+            const unidad = String(p.unidad_hidrografica || p.nombre || p.sector || 'Atlántico');
+            const escenario = String(p.escenario || 'Escenario C.R.A.');
             layer.bindPopup(
-              `<b>Prioridad C.R.A.: ${String(p.prioridad || p.nivel || 'N/D')}</b><br>${String(p.sector || p.zona || p.unidad_hidrografica || '')}`
+              `<div style="font-family:system-ui,sans-serif;font-size:12px;color:#10293a">
+                <strong style="font-size:13px;color:#167a72">Segmentación C.R.A. (Res. 1263)</strong><br>
+                <span style="font-weight:bold;color:${
+                  prio.toLowerCase().includes('alt') ? '#dc2626' : '#ea580c'
+                }">Prioridad: ${prio}</span><br>
+                <span>Acción: <b>${accion}</b></span><br>
+                <span>Unidad: ${unidad}</span><br>
+                <small style="color:#64748b">${escenario}</small>
+              </div>`
             );
           },
         });

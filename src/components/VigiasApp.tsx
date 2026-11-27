@@ -780,6 +780,11 @@ export default function VigiasApp({
               sectores={sectoresIniciales}
               manglarGeo={manglarGeo}
               riesgoGeo={riesgoGeo}
+              prioridadesGeo={prioridadesGeo}
+              secoGeo={secoGeo}
+              cambiosGeo={cambiosGeo}
+              sectorActivo={sectorActivo}
+              onSelectSector={setSectorActivo}
               onRefresh={refrescarReportes}
               onNotify={notify}
             />

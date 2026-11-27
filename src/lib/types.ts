@@ -27,6 +27,11 @@ export interface EvaluacionEspacial {
   etiqueta_zona: string;
   confiabilidad_gps: 'ALTA' | 'MEDIA' | 'BAJA';
   fuera_de_rango: boolean;
+  prioridad_cra?: string | null;
+  accion_conservacion?: string | null;
+  unidad_hidrografica?: string | null;
+  escenario_cra?: string | null;
+  accion_regional_cra?: string | null;
 }
 
 export interface ReporteCiudadano {

@@ -84,8 +84,9 @@ export function evaluarUbicacionOffline(params: {
   sectores: SectorResumen[];
   manglarGeojson: GeoFeatureCollection | null;
   riesgoGeojson: GeoFeatureCollection | null;
+  prioridadesGeojson?: GeoFeatureCollection | null;
 }): EvaluacionEspacial {
-  const { lat, lon, accuracy, sectores, manglarGeojson, riesgoGeojson } = params;
+  const { lat, lon, accuracy, sectores, manglarGeojson, riesgoGeojson, prioridadesGeojson } = params;
   let sectorDetectado: SectorResumen | null = null;
   let distanciaSectorKm = Infinity;
 
@@ -122,28 +123,71 @@ export function evaluarUbicacionOffline(params: {
     }
   }
 
+  // Intersección contra capa oficial C.R.A.: Prioridades de Conservación
+  let prioridadCra: string | null = null;
+  let accionConservacion: string | null = null;
+  let unidadHidrografica: string | null = null;
+  let escenarioCra: string | null = null;
+  let accionRegionalCra: string | null = null;
+
+  if (prioridadesGeojson?.features) {
+    for (const feat of prioridadesGeojson.features) {
+      if (pointInGeometry(lon, lat, feat.geometry)) {
+        const p = feat.properties || {};
+        prioridadCra = p.prioridad != null ? String(p.prioridad) : null;
+        accionConservacion = p.accion != null ? String(p.accion) : null;
+        unidadHidrografica =
+          p.unidad_hidrografica != null
+            ? String(p.unidad_hidrografica)
+            : p.nombre != null
+              ? String(p.nombre)
+              : null;
+        escenarioCra = p.escenario != null ? String(p.escenario) : null;
+        accionRegionalCra = p.accion_regional != null ? String(p.accion_regional) : null;
+        break;
+      }
+    }
+  }
+
+  const prioNorm = (prioridadCra || '').toLowerCase();
+  const accionNorm = (accionConservacion || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  const esCriticoCra =
+    prioNorm === 'alto' || accionNorm === 'preservacion' || accionNorm === 'restauracion';
+
   let prioridad: EvaluacionEspacial['prioridad'] = 'MEDIA';
-  let etiquetaZona = 'Zona de amortiguamiento o restauración';
+  let etiquetaZona = 'Borde costero o amortiguamiento';
   let fueraDeRango = false;
 
   if (parcheRiesgo) {
     prioridad = 'ALTA';
     etiquetaZona = `Parche en riesgo (${String(parcheRiesgo.causa || 'Presión detectada')})`;
+  } else if (esCriticoCra) {
+    prioridad = 'ALTA';
+    etiquetaZona = `Prioridad C.R.A. ${prioridadCra || 'Alta'} (${accionConservacion || 'Preservación'}) · ${unidadHidrografica || escenarioCra || 'Manglar'}`;
   } else if (dentroManglar) {
     prioridad = 'ALTA';
     etiquetaZona = 'Zona núcleo de manglar probable';
+  } else if (prioridadCra) {
+    prioridad = 'MEDIA';
+    etiquetaZona = `Prioridad C.R.A. ${prioridadCra} (${accionConservacion || 'Recuperación'}) · ${unidadHidrografica || escenarioCra || ''}`;
   } else if (distanciaSectorKm > 6) {
     prioridad = 'REVISION';
     etiquetaZona = 'Fuera de polígonos de manglar (> 6 km del sector)';
     fueraDeRango = true;
   } else {
     prioridad = 'MEDIA';
-    etiquetaZona = 'Borde costero o amortiguamiento';
+    etiquetaZona = 'Zona de amortiguamiento o recuperación';
   }
 
   let confiabilidadGps: EvaluacionEspacial['confiabilidad_gps'] = 'MEDIA';
-  if (accuracy <= 15 && dentroManglar) confiabilidadGps = 'ALTA';
-  else if (accuracy > 50 || fueraDeRango) confiabilidadGps = 'BAJA';
+  if (accuracy <= 15 && (dentroManglar || esCriticoCra || Boolean(prioridadCra))) {
+    confiabilidadGps = 'ALTA';
+  } else if (accuracy > 50 || fueraDeRango) {
+    confiabilidadGps = 'BAJA';
+  }
 
   return {
     sector: sectorDetectado ? sectorDetectado.sector : 'Atlántico (general)',
@@ -156,5 +200,10 @@ export function evaluarUbicacionOffline(params: {
     etiqueta_zona: etiquetaZona,
     confiabilidad_gps: confiabilidadGps,
     fuera_de_rango: fueraDeRango,
+    prioridad_cra: prioridadCra,
+    accion_conservacion: accionConservacion,
+    unidad_hidrografica: unidadHidrografica,
+    escenario_cra: escenarioCra,
+    accion_regional_cra: accionRegionalCra,
   };
 }
