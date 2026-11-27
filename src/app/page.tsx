@@ -17,6 +17,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import DatosAbiertosPublicos from '@/components/DatosAbiertosPublicos';
+import LandingMetricasYMapa from '@/components/LandingMetricasYMapa';
 import type { SectorResumen } from '@/lib/types';
 
 function readJsonSafe<T>(relPath: string, fallback: T): T {
@@ -345,6 +346,9 @@ export default function LandingPage() {
           ))}
         </div>
       </section>
+
+      {/* Métricas en vivo + Mapa de calor */}
+      <LandingMetricasYMapa />
 
       {/* Datos Abiertos publicos */}
       <DatosAbiertosPublicos />

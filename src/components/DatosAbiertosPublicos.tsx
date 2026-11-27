@@ -2,10 +2,42 @@
 
 import { Database, Download, FileJson, FileSpreadsheet } from 'lucide-react';
 import { useApp } from '@/lib/AppContext';
+import { getSensoresSimulados } from '@/lib/sensores';
 import ExportadorDatos from './ExportadorDatos';
 
 export default function DatosAbiertosPublicos() {
   const { reportes, notify } = useApp();
+
+  const exportarSensoresCSV = async () => {
+    let lista = getSensoresSimulados();
+    try {
+      const res = await fetch('/hackaton/api/sensores', { cache: 'no-store' });
+      if (res.ok) {
+        const json = await res.json();
+        if (Array.isArray(json.sensores) && json.sensores.length > 0) {
+          lista = json.sensores;
+        }
+      }
+    } catch {}
+    const cols = [
+      'codigo', 'nombre', 'sector_nombre', 'lat', 'lon',
+      'salinidad_ppt', 'temperatura_agua_c', 'ph',
+      'conductividad_ms_cm', 'oxigeno_disuelto_mg_l', 'estado', 'ultima_lectura'
+    ];
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = [
+      cols.join(','),
+      ...lista.map((s) => cols.map((c) => esc((s as unknown as Record<string, unknown>)[c])).join(',')),
+    ];
+    const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'sensores_iot_manglar_atlantico.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+    notify('Telemetría de sensores IoT (CSV) exportada.', 'ok');
+  };
 
   return (
     <section
@@ -41,6 +73,15 @@ export default function DatosAbiertosPublicos() {
             <span>API GeoJSON</span>
             <Download className="w-3.5 h-3.5 opacity-60" strokeWidth={2} />
           </a>
+          <button
+            type="button"
+            onClick={exportarSensoresCSV}
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 rounded-[10px] border border-[var(--borde)] bg-[var(--fondo)] hover:border-[var(--acento)] text-xs font-bold text-[var(--tinta)] transition cursor-pointer"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-teal-700" strokeWidth={2} />
+            <span>Sensores CSV</span>
+            <Download className="w-3.5 h-3.5 opacity-60" strokeWidth={2} />
+          </button>
           <a
             href="/hackaton/api/exportar/csv"
             download="reportes_manglar_atlantico.csv"
