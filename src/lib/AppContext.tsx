@@ -1,5 +1,6 @@
 'use client';
 
+import useSWR from 'swr';
 import {
   createContext,
   useCallback,
@@ -73,7 +74,6 @@ export function AppProvider({
   children,
   sectoresIniciales,
 }: AppProviderProps) {
-  const [reportes, setReportes] = useState<ReporteCiudadano[]>([]);
   const [manglarGeo, setManglarGeo] = useState<GeoJSON.GeoJsonObject | null>(null);
   const [riesgoGeo, setRiesgoGeo] = useState<GeoJSON.GeoJsonObject | null>(null);
   const [secoGeo, setSecoGeo] = useState<GeoJSON.GeoJsonObject | null>(null);
@@ -100,7 +100,7 @@ export function AppProvider({
     }, 4000);
   }, []);
 
-  const refrescarReportes = useCallback(async () => {
+  const fetchReportesCombinados = useCallback(async (): Promise<ReporteCiudadano[]> => {
     const locales = await listarReportesLocales();
     let remotos: ReporteCiudadano[] = [];
 
@@ -137,11 +137,16 @@ export function AppProvider({
                 ? String(r.video_data_url)
                 : null;
 
+            const sectorSlug = String(r.sector_id || '');
+            const sectorNombre =
+              SECTOR_SLUG_TO_NOMBRE[sectorSlug] ||
+              String(r.sector_nombre || r.sector_id || r.sector || 'Atlántico');
+
             return {
               local_id: String(r.client_uuid || r.radicado_local || r.id),
               remote_id: r.id ? String(r.id) : undefined,
               created_at: String(
-                r.creado_offline_at || r.fecha_hora_local || r.creado_at || new Date().toISOString()
+                r.creado_offline_at || r.fecha_hora_local || r.creado_at || r.timestamp_creacion || new Date().toISOString()
               ),
               tipo: String(r.categoria || r.tipo || 'Alerta'),
               perfil: String(r.perfil_actor || r.perfil_usuario || r.perfil || 'Comunidad'),
@@ -149,7 +154,7 @@ export function AppProvider({
               lat: Number(r.latitud ?? r.lat ?? 0),
               lon: Number(r.longitud ?? r.lon ?? 0),
               accuracy: Number(r.precision_gps ?? r.accuracy ?? 15),
-              sector: String(r.sector_nombre || SECTOR_SLUG_TO_NOMBRE[String(r.sector_id || '').toLowerCase()] || r.sector || r.sector_id || 'Atlántico'),
+              sector: sectorNombre,
               prioridad: String(r.prioridad || 'MEDIA').toUpperCase() as ReporteCiudadano['prioridad'],
               dentro_manglar: Boolean(r.dentro_poligono ?? r.dentro_manglar),
               confiabilidad_gps: String(
@@ -176,11 +181,26 @@ export function AppProvider({
     const pendientesLocales = locales.filter(
       (l) => l.sync_status === 'pendiente' && !remoteIds.has(l.local_id)
     );
-    const combinados = [...pendientesLocales, ...remotos].sort(
+    return [...pendientesLocales, ...remotos].sort(
       (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
     );
-    setReportes(combinados);
   }, []);
+
+  const { data: reportes = [], mutate: mutateReportes } = useSWR<ReporteCiudadano[]>(
+    'reportes-combinados',
+    fetchReportesCombinados,
+    {
+      refreshInterval: 5000,
+      revalidateOnFocus: true,
+      revalidateOnReconnect: true,
+      dedupingInterval: 1500,
+      keepPreviousData: true,
+    }
+  );
+
+  const refrescarReportes = useCallback(async () => {
+    await mutateReportes();
+  }, [mutateReportes]);
 
   const sincronizarPendientes = useCallback(async () => {
     const totalSincronizados = await sincronizarReportesPendientes();
@@ -215,8 +235,6 @@ export function AppProvider({
         contarReportesPendientes().then((count) => {
           if (count > 0) {
             sincronizarPendientes();
-          } else {
-            refrescarReportes();
           }
         });
       }
