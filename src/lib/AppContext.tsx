@@ -167,7 +167,10 @@ export function AppProvider({
               audio_transcript: r.audio_transcript ? String(r.audio_transcript) : undefined,
               foto_hash: (r.foto_hash as string) || null,
               ia_confidence_score: Number(r.ia_score_confianza ?? r.score_confianza ?? 75),
-              ia_detalle: String(r.ia_motivo || r.motivo_ia || 'Validado'),
+              ia_detalle: String(r.ia_motivo || r.motivo_ia || 'Sin análisis IA registrado aún.'),
+              ia_es_spam: typeof r.ia_es_spam === 'boolean' ? r.ia_es_spam : null,
+              ia_coincide_reporte: typeof r.ia_coincide_reporte === 'boolean' ? r.ia_coincide_reporte : null,
+              ia_tipo_amenaza: r.ia_tipo_amenaza ? String(r.ia_tipo_amenaza) : null,
               estado_cra: String(r.estado_expediente || r.estado || 'recibido'),
               sync_status: 'sincronizado',
             };

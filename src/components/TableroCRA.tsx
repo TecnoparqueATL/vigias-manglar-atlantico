@@ -901,22 +901,50 @@ export default function TableroCRA({
                             <span>·</span>
                             <span>{rep.perfil}</span>
                           </div>
+
+                          {/* Sugerencia de la IA + motivo */}
+                          {(() => {
+                            const sugerirDescartar =
+                              rep.ia_es_spam === true || rep.ia_coincide_reporte === false;
+                            const sugerirValidar =
+                              !sugerirDescartar &&
+                              (rep.ia_coincide_reporte === true || rep.ia_confidence_score >= 70);
+                            const badgeCls = sugerirDescartar
+                              ? 'bg-rose-50 text-rose-800 border-rose-200'
+                              : sugerirValidar
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                              : 'bg-amber-50 text-amber-800 border-amber-200';
+                            const labelIa = sugerirDescartar
+                              ? 'Sugerencia IA: Descartar'
+                              : sugerirValidar
+                              ? 'Sugerencia IA: Validar'
+                              : 'Sugerencia IA: Revisar';
+                            return (
+                              <div className={`mt-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] ${badgeCls}`}>
+                                <span className="font-bold mr-1.5">{labelIa}</span>
+                                <span className="opacity-90">
+                                  {rep.ia_detalle || 'Pendiente de revisión técnica en detalle.'}
+                                </span>
+                              </div>
+                            );
+                          })()}
                         </div>
                       </div>
 
                       <div className="flex items-center gap-2.5 shrink-0 self-end md:self-auto">
-                        <select
-                          value={rep.estado_cra}
-                          disabled={isUpdating}
-                          onChange={(e) => cambiarEstado(rep, e.target.value)}
-                          className="bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs text-slate-800 font-medium focus:bg-white focus:outline-none cursor-pointer disabled:opacity-50"
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                            rep.estado_cra === 'validado' || rep.estado_cra === 'atendido'
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                              : rep.estado_cra === 'descartado'
+                              ? 'bg-slate-100 text-slate-600 border-slate-200'
+                              : rep.estado_cra === 'en_inspeccion'
+                              ? 'bg-amber-50 text-amber-800 border-amber-200'
+                              : 'bg-slate-50 text-slate-700 border-slate-200'
+                          }`}
                         >
-                          {ESTADOS_BACKEND.map((e) => (
-                            <option key={e.value} value={e.value}>
-                              {e.label}
-                            </option>
-                          ))}
-                        </select>
+                          {ESTADOS_BACKEND.find((e) => e.value === rep.estado_cra)?.label || rep.estado_cra}
+                        </span>
 
                         <button
                           type="button"
@@ -1553,7 +1581,7 @@ export default function TableroCRA({
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-2">
                   Resolución del Expediente:
                 </span>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <button
                     type="button"
                     onClick={async () => {
@@ -1574,6 +1602,16 @@ export default function TableroCRA({
                     className="min-h-[42px] bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold rounded-xl text-xs transition cursor-pointer"
                   >
                     <span>En Revisión</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await cambiarEstado(modalRep, 'atendido');
+                      setModalRep(null);
+                    }}
+                    className="min-h-[42px] bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 font-bold rounded-xl text-xs transition cursor-pointer"
+                  >
+                    <span>Atendido</span>
                   </button>
                   <button
                     type="button"

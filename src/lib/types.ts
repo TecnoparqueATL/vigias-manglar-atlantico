@@ -55,6 +55,9 @@ export interface ReporteCiudadano {
   foto_hash: string | null;
   ia_confidence_score: number;
   ia_detalle: string;
+  ia_es_spam?: boolean | null;
+  ia_coincide_reporte?: boolean | null;
+  ia_tipo_amenaza?: string | null;
   estado_cra: string;
   sync_status: 'pendiente' | 'sincronizado';
 }
@@ -86,6 +89,7 @@ export interface SensorIoT {
   temperatura_agua_c: number;
   ph: number;
   conductividad_ms_cm: number;
+  oxigeno_disuelto_mg_l: number;
   solidos_totales_disueltos_ppm: number;
   estado: 'OPTIMO' | 'ALERTA' | 'CRITICO';
   estado_label: string;
