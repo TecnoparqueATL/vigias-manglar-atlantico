@@ -26,7 +26,6 @@ export default function InstallPWAButton() {
     setIsIos(ios);
 
     const handler = (e: Event) => {
-      e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
     };
     window.addEventListener('beforeinstallprompt', handler);
