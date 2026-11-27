@@ -283,76 +283,6 @@ export default function TableroCRA({
     onNotify('Sesión institucional cerrada.', 'ok');
   };
 
-  // Exportar expediente individual a PDF
-  const exportarExpedientePDF = async (rep: ReporteCiudadano) => {
-    try {
-      const { jsPDF } = await import('jspdf');
-      const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-      const cod = formatCodigoExpediente(rep.local_id, rep.remote_id);
-
-      doc.setFillColor(16, 41, 58);
-      doc.rect(0, 0, 210, 26, 'F');
-      doc.setTextColor(255, 255, 255);
-      doc.setFontSize(15);
-      doc.text(`Expediente ${cod} — Vigía Manglar`, 14, 12);
-      doc.setFontSize(9);
-      doc.text('Corporación Autónoma Regional del Atlántico (C.R.A.) · Res. 1263 / 2018', 14, 19);
-
-      doc.setTextColor(15, 23, 42);
-      doc.setFontSize(11);
-      let y = 36;
-      const lines: Array<[string, string]> = [
-        ['Categoría:', rep.tipo],
-        ['Sector:', rep.sector],
-        ['Prioridad:', rep.prioridad],
-        ['Estado actual:', ESTADOS_BACKEND.find((e) => e.value === rep.estado_cra)?.label || rep.estado_cra],
-        ['Fecha / Hora:', formatFechaBrand(rep.created_at)],
-        ['Coordenadas:', `${formatCoordBrand(rep.lat, rep.lon)} (±${rep.accuracy} m)`],
-        ['Reportado por:', rep.nombre_actor || rep.perfil],
-      ];
-      if (rep.contacto_privado) {
-        lines.push(['Teléfono SMS:', rep.contacto_privado]);
-      }
-      lines.forEach(([k, v]) => {
-        doc.setFont('helvetica', 'bold');
-        doc.text(k, 14, y);
-        doc.setFont('helvetica', 'normal');
-        doc.text(String(v), 52, y);
-        y += 7;
-      });
-
-      y += 3;
-      doc.setFont('helvetica', 'bold');
-      doc.text('Descripción / Relato:', 14, y);
-      y += 6;
-      doc.setFont('helvetica', 'normal');
-      const descLines = doc.splitTextToSize(rep.descripcion || 'Sin descripción.', 182);
-      doc.text(descLines, 14, y);
-      y += descLines.length * 5.5 + 5;
-
-      doc.setFont('helvetica', 'bold');
-      doc.text(`Validación IA (${rep.ia_confidence_score}%):`, 14, y);
-      y += 6;
-      doc.setFont('helvetica', 'normal');
-      const iaLines = doc.splitTextToSize(rep.ia_detalle || 'Sin observaciones.', 182);
-      doc.text(iaLines, 14, y);
-      y += iaLines.length * 5.5 + 6;
-
-      const foto = rep.foto_data_url || (rep.fotos && rep.fotos[0]);
-      if (foto && (foto.startsWith('data:image/jpeg') || foto.startsWith('data:image/png'))) {
-        const fmt = foto.startsWith('data:image/png') ? 'PNG' : 'JPEG';
-        if (y < 210) {
-          doc.addImage(foto, fmt, 14, y, 90, 62);
-        }
-      }
-
-      doc.save(`expediente_${cod}.pdf`);
-      onNotify(`PDF ${cod} descargado.`, 'ok');
-    } catch {
-      onNotify('No fue posible generar el PDF del expediente.', 'err');
-    }
-  };
-
   // Cambio de estado de un reporte
   const cambiarEstado = async (rep: ReporteCiudadano, nuevoEstado: string) => {
     setActualizandoEstadoId(String(rep.local_id));
@@ -911,21 +841,33 @@ export default function TableroCRA({
           </div>
 
           {/* BANDEJA DE REPORTES CIUDADANOS (LISTA INTERACTIVA) */}
-          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
-            <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                <ClipboardCheck className="w-4 h-4 text-[var(--acento)]" />
-                <span>Bandeja de Reportes Ambientales Comunitarios</span>
-              </h3>
-              <span className="text-[11px] text-slate-500 font-medium">
+          <div className="bg-white border border-[var(--borde)] rounded-2xl overflow-hidden shadow-xs">
+            <div className="px-5 py-4 bg-[var(--mangle-negro)] text-[var(--mangle-blanco)] flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2.5">
+                <ClipboardCheck className="w-5 h-5 text-[var(--cienaga)]" strokeWidth={2} />
+                <h3 className="font-[family-name:var(--font-display)] font-bold text-base tracking-tight">
+                  Bandeja de Reportes Ambientales
+                </h3>
+                <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded-full bg-white/10 text-[var(--cienaga)]">
+                  {totalRegistros}
+                </span>
+              </div>
+              <span className="font-mono text-[11px] text-white/70">
                 Resolución C.R.A. 1263 / 2018
               </span>
             </div>
 
             {filtrados.length === 0 ? (
-              <div className="p-8 text-center text-slate-400 space-y-2">
-                <Search className="w-8 h-8 mx-auto text-slate-300" />
-                <p className="text-sm font-semibold">No se encontraron reportes con los filtros seleccionados.</p>
+              <div className="p-12 text-center text-slate-400 space-y-3">
+                <div className="w-12 h-12 rounded-2xl bg-slate-100 mx-auto flex items-center justify-center">
+                  <Search className="w-6 h-6 text-slate-400" />
+                </div>
+                <p className="text-sm font-bold text-slate-700">
+                  No se encontraron reportes con los filtros seleccionados.
+                </p>
+                <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                  Ajusta la búsqueda o limpia los filtros activos para ver toda la bandeja de expedientes.
+                </p>
                 <button
                   type="button"
                   onClick={() => {
@@ -934,25 +876,80 @@ export default function TableroCRA({
                     setFiltroEstado('');
                     setBusquedaTexto('');
                   }}
-                  className="text-xs text-[var(--acento)] font-bold hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--acento)] text-white text-xs font-bold hover:brightness-110 transition cursor-pointer"
                 >
                   Limpiar todos los filtros
                 </button>
               </div>
             ) : (
-              <div className="divide-y divide-slate-100">
+              <div className="p-3 sm:p-4 space-y-3 bg-[var(--fondo)]/40">
                 {paginados.map((rep) => {
                   const codExp = formatCodigoExpediente(rep.local_id, rep.remote_id);
-                  const isUpdating = actualizandoEstadoId === String(rep.local_id);
+                  const tieneVideo = Boolean(rep.video_data_url && rep.video_data_url !== 'false');
+                  const tieneFoto =
+                    Boolean(rep.foto_data_url && rep.foto_data_url !== 'false') ||
+                    Boolean(rep.fotos && rep.fotos.length > 0);
+                  const prioBorder =
+                    rep.prioridad === 'ALTA'
+                      ? 'border-l-[#dc2626]'
+                      : rep.prioridad === 'MEDIA'
+                      ? 'border-l-[#ea580c]'
+                      : rep.prioridad === 'FUERA_DE_ZONA'
+                      ? 'border-l-slate-400'
+                      : 'border-l-[#16a34a]';
+                  const prioChip =
+                    rep.prioridad === 'ALTA'
+                      ? 'bg-red-50 text-red-700 border-red-200'
+                      : rep.prioridad === 'MEDIA'
+                      ? 'bg-amber-50 text-amber-800 border-amber-200'
+                      : rep.prioridad === 'FUERA_DE_ZONA'
+                      ? 'bg-slate-100 text-slate-600 border-slate-200'
+                      : 'bg-emerald-50 text-emerald-800 border-emerald-200';
+                  const prioDot =
+                    rep.prioridad === 'ALTA'
+                      ? 'bg-red-600'
+                      : rep.prioridad === 'MEDIA'
+                      ? 'bg-amber-500'
+                      : rep.prioridad === 'FUERA_DE_ZONA'
+                      ? 'bg-slate-400'
+                      : 'bg-emerald-600';
+
+                  const sugerirDescartar =
+                    rep.ia_es_spam === true || rep.ia_coincide_reporte === false;
+                  const sugerirValidar =
+                    !sugerirDescartar &&
+                    (rep.ia_coincide_reporte === true || rep.ia_confidence_score >= 70);
+                  const iaCls = sugerirDescartar
+                    ? 'bg-rose-50/80 text-rose-900 border-rose-200'
+                    : sugerirValidar
+                    ? 'bg-emerald-50/80 text-emerald-900 border-emerald-200'
+                    : 'bg-amber-50/80 text-amber-900 border-amber-200';
+                  const iaLabel = sugerirDescartar
+                    ? 'IA sugiere descartar'
+                    : sugerirValidar
+                    ? 'IA sugiere validar'
+                    : 'IA sugiere revisar';
+
+                  const estadoLabel =
+                    ESTADOS_BACKEND.find((e) => e.value === rep.estado_cra)?.label || rep.estado_cra;
+                  const estadoCls =
+                    rep.estado_cra === 'validado' || rep.estado_cra === 'atendido'
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : rep.estado_cra === 'descartado'
+                      ? 'bg-slate-100 text-slate-600 border-slate-200'
+                      : rep.estado_cra === 'en_inspeccion'
+                      ? 'bg-amber-50 text-amber-800 border-amber-200'
+                      : 'bg-sky-50 text-sky-800 border-sky-200';
 
                   return (
-                    <div
+                    <article
                       key={rep.local_id}
-                      className="p-4 hover:bg-slate-50/80 transition flex flex-col md:flex-row md:items-center justify-between gap-4"
+                      className={`bg-white rounded-2xl border border-[var(--borde)] border-l-4 ${prioBorder} p-4 sm:p-5 hover:border-[var(--acento)]/60 hover:shadow-sm transition flex flex-col lg:flex-row lg:items-center justify-between gap-4`}
                     >
-                      <div className="flex items-start gap-3 flex-1 min-w-0">
-                        <div className="w-20 h-20 rounded-xl bg-slate-900 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center relative">
-                          {rep.video_data_url && rep.video_data_url !== 'false' ? (
+                      <div className="flex items-start gap-4 flex-1 min-w-0">
+                        {/* Evidencia multimedia */}
+                        <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl bg-[var(--mangle-negro)] border border-[var(--borde)] overflow-hidden shrink-0 flex items-center justify-center relative">
+                          {tieneVideo ? (
                             <video
                               controls
                               playsInline
@@ -961,129 +958,140 @@ export default function TableroCRA({
                               onClick={(e) => e.stopPropagation()}
                               className="w-full h-full object-cover bg-black"
                             >
-                              {rep.video_data_url.startsWith('data:video/quicktime') && (
+                              {rep.video_data_url!.startsWith('data:video/quicktime') && (
                                 <source
-                                  src={rep.video_data_url.replace('data:video/quicktime', 'data:video/mp4')}
+                                  src={rep.video_data_url!.replace('data:video/quicktime', 'data:video/mp4')}
                                   type="video/mp4"
                                 />
                               )}
-                              <source src={rep.video_data_url} />
+                              <source src={rep.video_data_url!} />
                             </video>
-                          ) : (rep.foto_data_url && rep.foto_data_url !== 'false') || (rep.fotos && rep.fotos.length > 0) ? (
+                          ) : tieneFoto ? (
                             <img
-                              src={rep.foto_data_url && rep.foto_data_url !== 'false' ? rep.foto_data_url : rep.fotos![0]}
-                              alt="Evidencia"
+                              src={
+                                rep.foto_data_url && rep.foto_data_url !== 'false'
+                                  ? rep.foto_data_url
+                                  : rep.fotos![0]
+                              }
+                              alt="Evidencia del reporte"
                               className="w-full h-full object-cover"
                             />
                           ) : (
-                            <Leaf className="w-6 h-6 text-slate-400" />
+                            <div className="flex flex-col items-center justify-center text-[var(--cienaga)]/80 gap-1">
+                              <Leaf className="w-6 h-6" strokeWidth={1.8} />
+                              <span className="font-mono text-[9px] uppercase tracking-wider text-white/60">
+                                Sin foto
+                              </span>
+                            </div>
+                          )}
+
+                          {tieneVideo && (
+                            <span className="absolute bottom-1 right-1 bg-black/75 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-md inline-flex items-center gap-0.5 pointer-events-none">
+                              <Video className="w-2.5 h-2.5" />
+                              10s
+                            </span>
+                          )}
+                          {!tieneVideo && rep.fotos && rep.fotos.length > 1 && (
+                            <span className="absolute bottom-1 right-1 bg-black/75 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-md inline-flex items-center gap-0.5 pointer-events-none">
+                              <Camera className="w-2.5 h-2.5" />
+                              +{rep.fotos.length - 1}
+                            </span>
                           )}
                         </div>
 
-                        <div className="space-y-1 flex-1 min-w-0 break-words">
+                        {/* Contenido del expediente */}
+                        <div className="space-y-2 flex-1 min-w-0 break-words">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-mono text-xs font-bold text-slate-900">
+                            <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-[var(--mangle-negro)] text-[var(--mangle-blanco)]">
                               {codExp}
                             </span>
-                            <span className="text-xs font-bold text-slate-800">
+                            <h4 className="font-[family-name:var(--font-display)] text-sm sm:text-[15px] font-bold text-[var(--tinta)] leading-snug">
                               {rep.tipo}
-                            </span>
+                            </h4>
                             <span
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                                rep.prioridad === 'ALTA'
-                                  ? 'bg-red-100 text-red-800'
-                                  : rep.prioridad === 'MEDIA'
-                                  ? 'bg-amber-100 text-amber-800'
-                                  : 'bg-emerald-100 text-emerald-800'
-                              }`}
+                              className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${prioChip}`}
                             >
-                              Prioridad {rep.prioridad}
+                              <span className={`w-1.5 h-1.5 rounded-full ${prioDot}`} />
+                              {rep.prioridad === 'FUERA_DE_ZONA'
+                                ? 'Fuera de zona'
+                                : `Prioridad ${rep.prioridad}`}
                             </span>
-                            {rep.video_data_url && rep.video_data_url !== 'false' && (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800 flex items-center gap-1">
-                                <Video className="w-3 h-3" />
-                                Video (10s)
-                              </span>
-                            )}
-                            {rep.fotos && rep.fotos.length > 1 && (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 flex items-center gap-1">
-                                <Camera className="w-3 h-3" />
-                                {rep.fotos.length} Fotos
-                              </span>
-                            )}
                           </div>
 
-                          <p className="text-xs text-slate-600 line-clamp-1">
+                          <p className="text-[13px] text-slate-700 leading-relaxed line-clamp-2">
                             {rep.descripcion || 'Sin descripción escrita proporcionada.'}
                           </p>
 
-                          <div className="flex items-center gap-3 text-[11px] text-slate-400 flex-wrap">
-                            <span>{rep.sector}</span>
-                            <span>·</span>
-                            <span>{formatFechaBrand(rep.created_at)}</span>
-                            <span>·</span>
-                            <span>{rep.perfil}</span>
+                          {/* Metadatos con íconos */}
+                          <div className="flex items-center gap-x-4 gap-y-1 text-xs text-slate-500 flex-wrap">
+                            <span className="inline-flex items-center gap-1 font-medium text-slate-700">
+                              <MapPin className="w-3.5 h-3.5 text-[var(--acento)] shrink-0" />
+                              {rep.sector}
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              {formatFechaBrand(rep.created_at)}
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              <UserCheck className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              {rep.perfil}
+                            </span>
+                            {Number.isFinite(rep.lat) && Number.isFinite(rep.lon) && (
+                              <span className="font-mono text-[11px] text-slate-400">
+                                {formatCoordBrand(rep.lat, rep.lon)} (±{rep.accuracy} m)
+                              </span>
+                            )}
                           </div>
 
-                          {/* Sugerencia de la IA + motivo */}
-                          {(() => {
-                            const sugerirDescartar =
-                              rep.ia_es_spam === true || rep.ia_coincide_reporte === false;
-                            const sugerirValidar =
-                              !sugerirDescartar &&
-                              (rep.ia_coincide_reporte === true || rep.ia_confidence_score >= 70);
-                            const badgeCls = sugerirDescartar
-                              ? 'bg-rose-50 text-rose-800 border-rose-200'
-                              : sugerirValidar
-                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                              : 'bg-amber-50 text-amber-800 border-amber-200';
-                            const labelIa = sugerirDescartar
-                              ? 'Sugerencia IA: Descartar'
-                              : sugerirValidar
-                              ? 'Sugerencia IA: Validar'
-                              : 'Sugerencia IA: Revisar';
-                            return (
-                              <div className={`mt-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] ${badgeCls}`}>
-                                <span className="font-bold mr-1.5">{labelIa}</span>
-                                <span className="opacity-90">
-                                  {rep.ia_detalle || 'Pendiente de revisión técnica en detalle.'}
-                                </span>
-                              </div>
-                            );
-                          })()}
+                          {/* Veredicto preliminar IA */}
+                          <div
+                            className={`rounded-xl border px-3 py-2 text-xs flex items-start gap-2 ${iaCls}`}
+                          >
+                            {sugerirDescartar ? (
+                              <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                            ) : sugerirValidar ? (
+                              <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
+                            ) : (
+                              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                            )}
+                            <div className="min-w-0 leading-snug">
+                              <span className="font-bold mr-2">
+                                {iaLabel} ({rep.ia_confidence_score ?? 0}%)
+                              </span>
+                              <span className="opacity-90">
+                                {rep.ia_detalle || 'Pendiente de revisión técnica en detalle.'}
+                              </span>
+                            </div>
+                          </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2.5 shrink-0 self-end md:self-auto">
+                      {/* Columna derecha: estado y botón Ver expediente */}
+                      <div className="flex flex-row lg:flex-col items-center lg:items-end justify-between lg:justify-center gap-2.5 shrink-0 pt-3 lg:pt-0 border-t lg:border-t-0 border-slate-100">
                         <span
-                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${
-                            rep.estado_cra === 'validado' || rep.estado_cra === 'atendido'
-                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                              : rep.estado_cra === 'descartado'
-                              ? 'bg-slate-100 text-slate-600 border-slate-200'
-                              : rep.estado_cra === 'en_inspeccion'
-                              ? 'bg-amber-50 text-amber-800 border-amber-200'
-                              : 'bg-slate-50 text-slate-700 border-slate-200'
-                          }`}
+                          className={`px-3 py-1 rounded-full text-xs font-bold border ${estadoCls}`}
                         >
-                          {ESTADOS_BACKEND.find((e) => e.value === rep.estado_cra)?.label || rep.estado_cra}
+                          {estadoLabel}
                         </span>
 
                         <button
                           type="button"
                           onClick={() => setModalRep(rep)}
-                          className="p-2 text-slate-600 hover:text-[var(--acento)] hover:bg-emerald-50 rounded-xl transition cursor-pointer"
-                          title="Ver detalle del reporte"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[var(--fondo)] text-[var(--tinta)] border border-[var(--borde)] hover:bg-[var(--acento)] hover:text-white hover:border-[var(--acento)] transition cursor-pointer"
                         >
-                          <Eye className="w-4 h-4" />
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Ver expediente</span>
+                          <ChevronRight className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                    </div>
+                    </article>
                   );
                 })}
+              </div>
+            )}
 
-                {filtrados.length > 0 && (
-                  <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between flex-wrap gap-3">
+            {filtrados.length > 0 && (
+              <div className="px-5 py-3.5 bg-white border-t border-[var(--borde)] flex items-center justify-between flex-wrap gap-3">
                     <div className="flex items-center gap-3 flex-wrap">
                       <span className="text-xs text-slate-600">
                         Mostrando{' '}
@@ -1139,8 +1147,6 @@ export default function TableroCRA({
                     </div>
                   </div>
                 )}
-              </div>
-            )}
           </div>
         </div>
       )}
@@ -1790,19 +1796,9 @@ export default function TableroCRA({
 
               {/* Resolución del Expediente */}
               <div className="pt-2 border-t border-slate-200">
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                    Resolución del Expediente:
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => exportarExpedientePDF(modalRep)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-[11px] font-bold cursor-pointer transition"
-                  >
-                    <FileText className="w-3.5 h-3.5" />
-                    <span>Descargar PDF</span>
-                  </button>
-                </div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-2">
+                  Resolución del Expediente:
+                </span>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <button
                     type="button"

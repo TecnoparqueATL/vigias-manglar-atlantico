@@ -23,7 +23,7 @@ export interface EvaluacionEspacial {
   dentro_manglar: boolean;
   en_parche_riesgo: boolean;
   parche_info: Record<string, unknown> | null;
-  prioridad: 'ALTA' | 'MEDIA' | 'REVISION';
+  prioridad: 'ALTA' | 'MEDIA' | 'REVISION' | 'FUERA_DE_ZONA';
   etiqueta_zona: string;
   confiabilidad_gps: 'ALTA' | 'MEDIA' | 'BAJA';
   fuera_de_rango: boolean;
@@ -45,7 +45,7 @@ export interface ReporteCiudadano {
   lon: number;
   accuracy: number;
   sector: string;
-  prioridad: 'ALTA' | 'MEDIA' | 'REVISION';
+  prioridad: 'ALTA' | 'MEDIA' | 'REVISION' | 'FUERA_DE_ZONA';
   dentro_manglar: boolean;
   confiabilidad_gps: 'ALTA' | 'MEDIA' | 'BAJA';
   foto_data_url: string | null;
