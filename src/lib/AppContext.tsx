@@ -101,7 +101,8 @@ export function AppProvider({
   }, []);
 
   const fetchReportesCombinados = useCallback(async (): Promise<ReporteCiudadano[]> => {
-    const locales = await listarReportesLocales();
+    let locales: ReporteCiudadano[] = [];
+    try { locales = await listarReportesLocales(); } catch { locales = []; }
     let remotos: ReporteCiudadano[] = [];
 
     if (typeof navigator !== 'undefined' && navigator.onLine) {

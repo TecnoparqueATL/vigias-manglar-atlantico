@@ -1,4 +1,4 @@
-const CACHE_NAME = 'manglar-pwa-v5';
+const CACHE_NAME = 'manglar-pwa-v6';
 
 const APP_SHELL = [
   './',
@@ -53,6 +53,22 @@ self.addEventListener('fetch', (event) => {
           headers: { 'Content-Type': 'application/json' }
         })
       )
+    );
+    return;
+  }
+
+  // Navegación HTML (Next.js App Router): Network-first para evitar chunks obsoletos tras deploys
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then((resp) => {
+          if (resp && resp.ok) {
+            const clone = resp.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(request, clone));
+          }
+          return resp;
+        })
+        .catch(() => caches.match(request).then((c) => c || caches.match('/hackaton/') || caches.match('./')))
     );
     return;
   }
