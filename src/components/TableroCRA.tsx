@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import {
   AlertTriangle,
   Award,
+  Camera,
   CheckCircle2,
   ChevronRight,
   ClipboardCheck,
@@ -24,6 +25,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   UserCheck,
+  Video,
   X,
 } from 'lucide-react';
 import { formatCodigoExpediente, formatCoordBrand, formatFechaBrand } from '@/lib/geo';
@@ -567,10 +569,15 @@ export default function TableroCRA({
                   {/* Info Principal del Reporte */}
                   <div className="flex items-start gap-3 flex-1">
                     {/* Miniatura Foto o Placeholder */}
-                    <div className="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
-                      {rep.foto_data_url ? (
+                    <div className="w-14 h-14 rounded-xl bg-slate-900 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center relative">
+                      {rep.video_data_url && rep.video_data_url !== 'false' ? (
+                        <div className="w-full h-full flex flex-col items-center justify-center bg-cyan-950 text-cyan-400">
+                          <Video className="w-5 h-5" />
+                          <span className="text-[8px] font-bold uppercase mt-0.5">Video</span>
+                        </div>
+                      ) : (rep.foto_data_url && rep.foto_data_url !== 'false') || (rep.fotos && rep.fotos.length > 0) ? (
                         <img
-                          src={rep.foto_data_url}
+                          src={rep.foto_data_url && rep.foto_data_url !== 'false' ? rep.foto_data_url : rep.fotos![0]}
                           alt="Evidencia"
                           className="w-full h-full object-cover"
                         />
@@ -739,61 +746,72 @@ export default function TableroCRA({
 
             {/* Contenido del Expediente */}
             <div className="p-4 sm:p-5 space-y-3.5 text-xs text-slate-700">
-              {/* Evidencia Multimedia (Video o Fotos) */}
-              {modalRep.video_data_url ? (
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[11px] font-bold text-cyan-800">
-                    <span>Evidencia de Video de Terreno (máx 10s)</span>
+              {/* Evidencia Multimedia (Video y/o Fotos) */}
+              <div className="space-y-3">
+                {modalRep.video_data_url && modalRep.video_data_url !== 'false' && (
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px] font-bold text-cyan-800">
+                      <span className="flex items-center gap-1.5">
+                        <Video className="w-4 h-4 text-cyan-700" />
+                        Evidencia de Video de Terreno (máx 10s)
+                      </span>
+                    </div>
+                    <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-black">
+                      <video
+                        src={modalRep.video_data_url}
+                        controls
+                        playsInline
+                        className="w-full max-h-64 object-contain bg-black"
+                      />
+                    </div>
                   </div>
-                  <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-black">
-                    <video
-                      src={modalRep.video_data_url}
-                      controls
-                      className="w-full max-h-64 object-contain bg-black"
+                )}
+
+                {modalRep.fotos && modalRep.fotos.length > 0 ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
+                      <span className="flex items-center gap-1.5">
+                        <Camera className="w-4 h-4 text-slate-700" />
+                        Evidencia Fotográfica ({modalRep.fotos.length} fotos adjuntas)
+                      </span>
+                    </div>
+                    <div className={`grid gap-2 ${modalRep.fotos.length === 1 ? 'grid-cols-1' : modalRep.fotos.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+                      {modalRep.fotos.map((f, i) => (
+                        <div key={i} className="relative rounded-xl overflow-hidden border border-slate-200 aspect-square bg-slate-900 group">
+                          <img
+                            src={f}
+                            alt={`Evidencia ${i + 1}`}
+                            className="w-full h-full object-cover"
+                          />
+                          <span className="absolute bottom-1 right-1 bg-black/60 text-white text-[9px] font-mono px-1 rounded">
+                            #{i + 1}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : modalRep.foto_data_url && modalRep.foto_data_url !== 'false' ? (
+                  <div className="relative rounded-xl overflow-hidden border border-slate-200 max-h-64 bg-slate-900">
+                    <img
+                      src={modalRep.foto_data_url}
+                      alt="Evidencia fotográfica"
+                      className="w-full h-auto max-h-64 object-cover"
                     />
+                    <img
+                      src="/hackaton/brand/logos/vigia-simbolo-blanco.svg"
+                      alt="Sello Vigía Manglar"
+                      className="w-8 h-8 absolute top-3 right-3 opacity-90 drop-shadow-md"
+                    />
+                    <div className="absolute bottom-2 left-2 bg-black/60 backdrop-blur-xs text-white text-[10px] px-2 py-0.5 rounded-md font-mono">
+                      {formatCoordBrand(modalRep.lat, modalRep.lon)} · ±{modalRep.accuracy}m
+                    </div>
                   </div>
-                </div>
-              ) : modalRep.fotos && modalRep.fotos.length > 0 ? (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
-                    <span>Evidencia Fotográfica ({modalRep.fotos.length} fotos adjuntas)</span>
+                ) : !modalRep.video_data_url || modalRep.video_data_url === 'false' ? (
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center text-slate-400 text-xs">
+                    Sin evidencia multimedia adjunta en el reporte.
                   </div>
-                  <div className={`grid gap-2 ${modalRep.fotos.length === 1 ? 'grid-cols-1' : modalRep.fotos.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
-                    {modalRep.fotos.map((f, i) => (
-                      <div key={i} className="relative rounded-xl overflow-hidden border border-slate-200 aspect-square bg-slate-900">
-                        <img
-                          src={f}
-                          alt={`Evidencia ${i + 1}`}
-                          className="w-full h-full object-cover"
-                        />
-                        <span className="absolute bottom-1 right-1 bg-black/60 text-white text-[9px] font-mono px-1 rounded">
-                          #{i + 1}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : modalRep.foto_data_url ? (
-                <div className="relative rounded-xl overflow-hidden border border-slate-200 max-h-64 bg-slate-900">
-                  <img
-                    src={modalRep.foto_data_url}
-                    alt="Evidencia fotográfica"
-                    className="w-full h-auto max-h-64 object-cover"
-                  />
-                  <img
-                    src="/hackaton/brand/logos/vigia-simbolo-blanco.svg"
-                    alt="Sello Vigía Manglar"
-                    className="w-8 h-8 absolute top-3 right-3 opacity-90 drop-shadow-md"
-                  />
-                  <div className="absolute bottom-2 left-2 bg-black/60 backdrop-blur-xs text-white text-[10px] px-2 py-0.5 rounded-md font-mono">
-                    {formatCoordBrand(modalRep.lat, modalRep.lon)} · ±{modalRep.accuracy}m
-                  </div>
-                </div>
-              ) : (
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center text-slate-400 text-xs">
-                  Sin evidencia multimedia adjunta en el reporte.
-                </div>
-              )}
+                ) : null}
+              </div>
 
               {/* Transcripción de Voz si fue grabado con manos libres */}
               {modalRep.audio_transcript && (

@@ -84,15 +84,30 @@ async function procesarUnReporte(item: Record<string, unknown>) {
   const categoria = normalizarCategoria(rawCat);
   const precisionRaw = ubi.precision_metros ?? ubi.accuracy ?? item.precision_gps ?? item.accuracy ?? null;
   const precision = precisionRaw != null ? Number(precisionRaw) : null;
-  const fotoRaw =
-    item.foto_base64_o_path ??
-    item.foto_base64 ??
-    item.foto_data_url ??
-    (Array.isArray(item.fotos) && item.fotos[0]) ??
-    item.foto ??
-    item.foto_url ??
+
+  const fotosArray = Array.isArray(item.fotos) ? (item.fotos as string[]).filter(Boolean) : null;
+  const fotoCandidate =
+    item.foto_base64_o_path ||
+    item.foto_base64 ||
+    item.foto_data_url ||
+    (fotosArray && fotosArray.length > 0 ? fotosArray[0] : null) ||
+    item.foto ||
+    item.foto_url ||
     null;
-  const foto = fotoRaw != null ? String(fotoRaw) : null;
+  const foto =
+    fotoCandidate && typeof fotoCandidate === 'string' && fotoCandidate !== 'false' && fotoCandidate !== 'null'
+      ? fotoCandidate
+      : null;
+
+  const videoCandidate = item.video_data_url || item.video || item.video_url || null;
+  const video =
+    videoCandidate && typeof videoCandidate === 'string' && videoCandidate !== 'false' && videoCandidate !== 'null'
+      ? videoCandidate
+      : null;
+
+  const fotos = fotosArray && fotosArray.length > 0 ? fotosArray : foto ? [foto] : null;
+  const audioTranscript = item.audio_transcript ? String(item.audio_transcript) : null;
+
   const fotoHash = foto ? crypto.createHash('sha256').update(foto).digest('hex') : null;
   let severidad = String(item.severidad || 'normal').toLowerCase();
   const ajusteManual = Boolean(ubi.ajuste_manual ?? item.ajuste_manual ?? false);
@@ -136,6 +151,9 @@ async function procesarUnReporte(item: Record<string, unknown>) {
     descripcion: String(item.descripcion || item.audio_transcript || item.detalle || ''),
     foto_base64_o_path: foto,
     foto_hash: fotoHash,
+    video_data_url: video,
+    fotos: fotos,
+    audio_transcript: audioTranscript,
     perfil_actor: String(perfil.tipo || item.perfil_actor || item.perfil || item.actor_tipo || 'ciudadano'),
     nombre_actor: (perfil.nombre || item.nombre_actor || item.actor_nombre || null) as string | null,
     institucion: (perfil.institucion || item.institucion || null) as string | null,

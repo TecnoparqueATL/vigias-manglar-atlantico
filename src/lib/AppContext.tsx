@@ -108,6 +108,28 @@ export function AppProvider({
               ? data.reportes
               : [];
           remotos = items.map((r: Record<string, unknown>) => {
+            const rawFoto =
+              r.foto_base64_o_path && r.foto_base64_o_path !== 'false' && r.foto_base64_o_path !== 'null'
+                ? String(r.foto_base64_o_path)
+                : null;
+            let fotosList: string[] | undefined = undefined;
+            if (Array.isArray(r.fotos)) {
+              fotosList = r.fotos as string[];
+            } else if (typeof r.fotos === 'string' && r.fotos.startsWith('[')) {
+              try {
+                fotosList = JSON.parse(r.fotos);
+              } catch {
+                // Ignore parse error
+              }
+            } else if (rawFoto) {
+              fotosList = [rawFoto];
+            }
+
+            const rawVideo =
+              r.video_data_url && r.video_data_url !== 'false' && r.video_data_url !== 'null'
+                ? String(r.video_data_url)
+                : null;
+
             return {
               local_id: String(r.client_uuid || r.radicado_local || r.id),
               remote_id: r.id ? String(r.id) : undefined,
@@ -126,7 +148,10 @@ export function AppProvider({
               confiabilidad_gps: String(
                 r.confiabilidad_gps || 'MEDIA'
               ).toUpperCase() as ReporteCiudadano['confiabilidad_gps'],
-              foto_data_url: (r.foto_base64_o_path as string) || null,
+              foto_data_url: rawFoto,
+              fotos: fotosList,
+              video_data_url: rawVideo,
+              audio_transcript: r.audio_transcript ? String(r.audio_transcript) : undefined,
               foto_hash: (r.foto_hash as string) || null,
               ia_confidence_score: Number(r.ia_score_confianza ?? r.score_confianza ?? 75),
               ia_detalle: String(r.ia_motivo || r.motivo_ia || 'Validado'),

@@ -59,6 +59,9 @@ export interface ReporteInput {
   reportes_cercanos_48h?: number;
   corroboracion_clima?: Record<string, unknown> | null;
   estado_expediente?: string;
+  video_data_url?: string | null;
+  fotos?: string[] | null;
+  audio_transcript?: string | null;
 }
 
 export interface ReporteRecord extends ReporteInput {
@@ -471,8 +474,9 @@ export async function createReporte(
       `INSERT INTO reportes_ciudadanos
         (client_uuid, radicado_local, creado_offline_at, latitud, longitud, precision_gps, sector_id, dentro_poligono,
          distancia_manglar_m, prioridad, severidad, categoria, descripcion, foto_base64_o_path, foto_hash,
-         perfil_actor, nombre_actor, institucion, anonimo, contacto_privado, reportes_cercanos_48h, corroboracion_clima, estado_expediente)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)
+         perfil_actor, nombre_actor, institucion, anonimo, contacto_privado, reportes_cercanos_48h, corroboracion_clima, estado_expediente,
+         video_data_url, fotos, audio_transcript)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26)
        RETURNING *`,
       [
         r.client_uuid || null,
@@ -498,6 +502,9 @@ export async function createReporte(
         r.reportes_cercanos_48h || 0,
         r.corroboracion_clima ? JSON.stringify(r.corroboracion_clima) : null,
         r.estado_expediente || 'recibido',
+        r.video_data_url || null,
+        r.fotos ? JSON.stringify(r.fotos) : null,
+        r.audio_transcript || null,
       ]
     );
     return { reporte: rows[0], duplicado: false };
@@ -537,6 +544,9 @@ export async function createReporte(
     estado_expediente: r.estado_expediente || 'recibido',
     notas_cra: null,
     actualizado_at: now,
+    video_data_url: r.video_data_url || null,
+    fotos: r.fotos || null,
+    audio_transcript: r.audio_transcript || null,
   };
   st.store.reportes.unshift(row);
   saveFallback();
