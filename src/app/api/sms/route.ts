@@ -68,7 +68,24 @@ export async function POST(req: NextRequest) {
     // 2. Extraer categoría e infracción ambiental con reglas semánticas
     const catInfo = extraerCategoriaSMS(texto);
     const fueraDeZona = !punto;
-    const esSpamONoAmbiental = !catInfo.esAmbiental && fueraDeZona;
+
+    // Filtrar mensajes SMS que no tienen relación con manglares o alertas ambientales
+    if (!catInfo.esAmbiental) {
+      if (!contentType.includes('application/json')) {
+        return new NextResponse('<?xml version="1.0" encoding="UTF-8"?><Response/>', {
+          status: 200,
+          headers: { 'Content-Type': 'text/xml; charset=utf-8' },
+        });
+      }
+      return NextResponse.json({
+        ok: true,
+        filtrado: true,
+        relacionado_manglar: false,
+        motivo: 'SMS filtrado: el mensaje no está relacionado con manglares o alertas ambientales.',
+      });
+    }
+
+    const esSpamONoAmbiental = false;
 
     const latFinal = punto ? punto.lat : (municipioSinManglar ? municipioSinManglar.lat : 10.9685);
     const lonFinal = punto ? punto.lon : (municipioSinManglar ? municipioSinManglar.lon : -74.7813);
