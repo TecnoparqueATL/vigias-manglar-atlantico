@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Vigía Manglar">
+  <path d="M64 6C38.6 6 18 26.6 18 52c0 29.5 46 70 46 70s46-40.5 46-70C110 26.6 89.4 6 64 6Z" fill="#3CCBBE"></path>
+  <circle cx="64" cy="50" r="31" fill="#10293A"></circle>
+  <circle cx="64" cy="37" r="11.5" fill="#3DA57A"></circle>
+  <circle cx="52.5" cy="43.5" r="8.5" fill="#3DA57A"></circle>
+  <circle cx="75.5" cy="43.5" r="8.5" fill="#3DA57A"></circle>
+  <g fill="none" stroke="#3CCBBE" stroke-width="3.2" stroke-linecap="round">
+    <path d="M64 46v11"></path>
+    <path d="M64 56Q51 57.5 47.5 70"></path>
+    <path d="M64 56Q57.5 61 56.5 71"></path>
+    <path d="M64 56Q70.5 61 71.5 71"></path>
+    <path d="M64 56Q77 57.5 80.5 70"></path>
+  </g>
+  <path d="M44 73.5q5-3 10 0t10 0 10 0 10 0" fill="none" stroke="#EEF6F3" stroke-width="2.4" stroke-linecap="round"></path>
+</svg>

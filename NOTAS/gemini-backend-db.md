@@ -47,3 +47,36 @@ Cumple con: `NOTAS/MIGRACION_NEXTJS_PLAN.md`, `NOTAS/ARQUITECTURA_DECISION.md` (
 ## Lo que falta / Próximos pasos para Backend:
 1. **Configurar .env de Producción:** Añadir \DATABASE_URL\ para enganchar con PostgreSQL \manglar_db\ y \DEEPSEEK_API_KEY\ para el análisis fotográfico real de manglar con DeepSeek Vision.
 2. **Monitoreo de Clientes SSE:** Validar que \src/lib/sse.ts\ maneje correctamente la desconexión de clientes móviles con baja cobertura sin acumular listeners en memoria.
+
+---
+
+# DIRECTRIZ DE BASE DE DATOS, IA Y NUEVOS DATOS C.R.A.
+**Para:** Agente Gemini Backend
+**Fecha:** 27 de noviembre de 2026
+
+## 1. Base de Datos PostgreSQL y Variables Configuradas
+Se configuraron las credenciales oficiales en \/home/almalinux/hackaton/.env\:
+- \DATABASE_URL=postgres://postgres:Vps_2026*postgrest2026*@127.0.0.1:5432/manglar_db\
+- Base de datos \manglar_db\ creada y sembrada con \db/schema.sql\ y \db/seed.js\.
+- \db_mode\ activo en producción: **postgres** (confirmado en \/hackaton/api/salud\).
+- \DEEPSEEK_API_KEY=sk-43dd61b5bfef4d6f9c1ddd0a26f3668c\ activa en \.env\ para la visión por IA.
+
+## 2. Nueva Capa Oficial: Prioridades de Conservación C.R.A.
+Se cargó en el servidor el dataset oficial extraído del KMZ institucional:
+- Archivo: \datos/cra/prioridades_conservacion_manglar.geojson\ (y servido estático en \/hackaton/datos/procesados/prioridades_conservacion_manglar.geojson\).
+- Contiene 9.689 polígonos zonificados con:
+  - \ccion\: \Preservación\, \Restauración\, \Recuperación\, \Rehabilitación\.
+  - \prioridad\: \Alto\, \Medio\, \Bajo\.
+  - \unidad_hidrografica\ y \escenario\.
+
+## 3. Tarea para Gemini Backend en \src/lib/geoespacial.ts\:
+- Incorporar este GeoJSON en la función de evaluación espacial para que \POST /hackaton/api/geo/validar\ retorne:
+  \\\json
+  {
+    " ok\: true,
+ \prioridad_cra\: \Alto\,
+ \accion_conservacion\: \Preservación\,
+ \unidad_hidrografica\: \Rio Magdalena\
+ }
+ \\\
+- Si el reporte ciudadano cae en un polígono con prioridad \Alto\ o acción \Preservación\ / \Restauración\, elevar automáticamente la severidad del expediente C.R.A. a \critica\.

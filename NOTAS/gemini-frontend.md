@@ -78,3 +78,44 @@ uevo_reporte\ o \cambio_estado\, disparar un toast y actualizar el estado de \e
      \\\
 3. **Lectura de Reportes Remotos en el Tablero C.R.A.:**
    - En \efrescarReportes()\ de \VigiasApp.tsx\, consultar también \GET /hackaton/api/reportes\ y combinar con la cola local de IndexedDB para que los reportes de otros usuarios aparezcan inmediatamente en la pantalla del auditorio.
+
+---
+
+# DIRECTRIZ DE MARCA Y DISEÑO: MANUAL OFICIAL VIGÍA MANGLAR
+**Para:** Agente Gemini Frontend
+**Fecha:** 27 de noviembre de 2026
+**Ubicación de recursos:** \/home/almalinux/hackaton/public/brand/\ y \NOTAS/MANUAL_DE_MARCA.md\
+
+El usuario ha suministrado el **Manual de Marca Oficial de Vigía Manglar**. Debes alinear de inmediato los componentes de la interfaz a estas especificaciones:
+
+## 1. Identidad y Nombre
+- Escribir siempre **Vigía Manglar** (dos palabras, tilde en la í).
+- Lema: «Ciencia ciudadana · Atlántico».
+- Frase de invitación: «Lo que ves en el manglar, cuéntalo aquí».
+
+## 2. Logos Vectoriales (Disponibles en \/hackaton/brand/logos/\)
+- \igia-logo-oscuro.svg\: Para la barra superior oscura de la PWA.
+- \igia-logo-claro.svg\: Para el encabezado del panel C.R.A.
+- \igia-simbolo.svg\: Marcador de reportes en el mapa Leaflet y favicon.
+- \igia-simbolo-blanco.svg\: Sobre fotos de manglar.
+
+## 3. Tipografía Oficial (Google Fonts)
+- **Sora** (\display\): Títulos y encabezados de secciones.
+- **Atkinson Hyperlegible** (\	exto\): Cuerpo de texto, etiquetas y descripciones (diseñada para accesibilidad y lectura al sol).
+- **JetBrains Mono** (\mono\): Coordenadas (\11.0418° N · 74.8556° O\), códigos de expediente (\VM-2026-0142\) y horas (\14:32\).
+
+## 4. Tokens de Color (\public/brand/tokens.css\)
+- Utilizar los tokens oficiales: \ondo\, \superficie\, \	inta\, \	inta-suave\, \cento\, \sobre-acento\, \orde\.
+- Chips de prioridad con íconos vectoriales (\lucide-react\):
+  - **Alta:** \lert-triangle\ sobre chip rojo suave.
+  - **Media:** \clock\ sobre chip ámbar.
+  - **Baja:** \leaf\ sobre chip verde.
+
+## 5. Tono de Voz y Gamificación
+- Llamar al usuario **Guardián** con sus medallas comunitarias (Guardián semilla, Guardián raíz, Guardián mangle).
+- Frases cortas y enérgicas: «Toma la foto», «Marca el lugar», «Envía el reporte».
+- Mensajes sin conexión claros: «Sin internet. Guardamos tu reporte y lo enviamos cuando vuelva la señal.»
+
+## 6. Nueva Capa en el Mapa
+- Añadir el switch conmutable **Prioridades de Conservación C.R.A.** que consuma:
+  \/hackaton/datos/procesados/prioridades_conservacion_manglar.geojson\

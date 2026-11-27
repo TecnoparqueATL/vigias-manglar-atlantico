@@ -1,0 +1,1 @@
+Logos de Vigía Manglar. Todos son SVG con los colores de marca fijos: `mangle-negro`, `cienaga`, `zaragoza` y `mangle-blanco`. `vigia-simbolo-blanco.svg` es a una sola tinta blanca (#ffffff), para fotos y fondos de color. El texto de los logos horizontales usa Sora: carga la fuente o convierte el texto a trazos antes de imprimir.

@@ -1,0 +1,120 @@
+/* Vigía Manglar — generated from tokens.json */
+:root, [data-theme="claro"] {
+  --mangle-negro: #10293a; /* Color de marca. Nombrado por el mangle negro (Avicennia germinans). Fondo de la barra superior, del panel de la C.R.A. y del pitch. Texto principal en modo claro. */
+  --mangle-blanco: #eef6f3; /* Color de marca. Nombrado por el mangle blanco (Laguncularia racemosa). Fondo claro de la app y texto sobre mangle-negro. */
+  --cienaga: #3ccbbe; /* Color de marca, por la Ciénaga de Mallorquín. El pin del logo, la señal en vivo y los botones sobre fondos oscuros. Sobre fondos claros no se usa para texto (no llega a 4.5:1): para eso está cienaga-profunda. */
+  --cienaga-profunda: #167a72; /* Versión oscura de cienaga para texto, enlaces y botones sobre mangle-blanco o blanco (4.7:1 y 5.2:1). */
+  --zaragoza: #3da57a; /* Color de marca, por el mangle zaragoza (Conocarpus erectus). La copa del árbol en el logo, ilustraciones y estado sano del manglar. No para texto. */
+  --sol-caribe: #f2b84b; /* Color de apoyo. Insignias de guardianes, destacados del pitch y prioridad media sobre fondos oscuros. */
+  --mangle-rojo: #d9534a; /* Color de apoyo, por el mangle rojo (Rhizophora mangle). Solo para amenazas activas en el mapa. Nunca decorativo. */
+  --fondo: #eef6f3; /* Fondo de página. */
+  --superficie: #ffffff; /* Tarjetas de reporte, hojas del mapa, paneles. */
+  --bloque-profundo: #10293a; /* Bloques grandes de color de marca (portada, encabezados del pitch). En oscuro se aclara para no desaparecer sobre fondo. */
+  --tinta: #10293a; /* Texto principal sobre fondo y superficie (más de 13:1 en ambos temas). */
+  --tinta-suave: #4a6270; /* Texto secundario, fechas, ayudas, sobre fondo y superficie (5.9:1 o más en ambos temas). */
+  --acento: var(--cienaga-profunda); /* Enlaces, botón principal, pestaña activa, anillo de foco. Legible sobre fondo y superficie en ambos temas. */
+  --sobre-acento: #ffffff; /* Texto e íconos dentro de un botón con fondo acento (5.2:1 en claro, 7.5:1 en oscuro). */
+  --borde: #cfe0db; /* Bordes de tarjetas, divisores y campos sin foco. */
+  --prioridad-alta: #b8382f; /* Texto, ícono y marcador de prioridad alta de conservación o amenaza activa. Siempre con la palabra «Alta» o el ícono de alerta. */
+  --prioridad-media: #8a5a00; /* Prioridad media y estado «En revisión». Siempre con texto. */
+  --prioridad-baja: #246b4a; /* Prioridad baja y estado «Validado». Siempre con texto o ícono de chulo. */
+  --prioridad-alta-fondo: #fbe5e2; /* Fondo del chip de prioridad alta, bajo el texto prioridad-alta. */
+  --prioridad-media-fondo: #fbeccb; /* Fondo del chip de prioridad media, bajo el texto prioridad-media. */
+  --prioridad-baja-fondo: #dcefe4; /* Fondo del chip de prioridad baja, bajo el texto prioridad-baja. */
+  --sombra-hoja: 0 8px 24px rgba(16,41,58,0.14); /* Solo para la hoja que sube sobre el mapa y el botón flotante «Reportar». Las tarjetas usan borde, no sombra. */
+}
+[data-theme="oscuro"] {
+  --fondo: #0b1f2c;
+  --superficie: #10293a;
+  --bloque-profundo: #1e4a5e;
+  --tinta: #eef6f3;
+  --tinta-suave: #a9c2c9;
+  --acento: var(--cienaga);
+  --sobre-acento: #10293a;
+  --borde: #24475a;
+  --prioridad-alta: #f2877d;
+  --prioridad-media: var(--sol-caribe);
+  --prioridad-baja: #5ccb93;
+  --prioridad-alta-fondo: #3a1f22;
+  --prioridad-media-fondo: #3a2f17;
+  --prioridad-baja-fondo: #163a2c;
+  --sombra-hoja: 0 8px 24px rgba(0,0,0,0.45);
+}
+:root {
+  --espacio-1: 4px; /* Entre ícono y texto. */
+  --espacio-2: 8px; /* Entre chips; relleno vertical de chips. */
+  --espacio-3: 12px; /* Relleno de botones y campos. */
+  --espacio-4: 16px; /* Relleno de tarjetas y margen lateral mínimo en el celular. */
+  --espacio-6: 24px; /* Entre tarjetas y entre bloques de un formulario. */
+  --espacio-8: 32px; /* Entre secciones de una pantalla. */
+  --radio-sm: 6px; /* Campos, chips cuadrados y miniaturas de foto. */
+  --radio-md: 12px; /* Tarjetas, hojas del mapa, botones. */
+  --radio-pildora: 999px; /* Chips de prioridad e insignias de guardián. */
+  --font-display: Sora, "Segoe UI", system-ui, sans-serif;
+  --font-texto: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, monospace;
+  --text-titulo-portada: 700 40px/44px var(--font-display); /* Pantalla de inicio de la app y diapositiva de portada del pitch. */
+  --text-titulo-1: 700 28px/34px var(--font-display); /* Título de cada pantalla o vista del panel. */
+  --text-titulo-2: 600 21px/28px var(--font-display); /* Título de tarjeta de reporte y de sección. */
+  --text-cuerpo: 400 17px/26px var(--font-texto); /* Texto corrido. 17 px porque la app se usa al sol y por niños y adultos mayores. */
+  --text-cuerpo-chico: 400 15px/22px var(--font-texto); /* Metadatos y ayudas bajo un campo. */
+  --text-etiqueta: 700 13px/18px var(--font-texto); /* Chips, etiquetas de campo y botones pequeños, en mayúsculas. */
+  --text-coordenada: 400 13px/18px var(--font-mono); /* Coordenadas, horas y medidas en tarjetas y en el panel. */
+  --text-codigo: 400 12px/16px var(--font-mono); /* Código de reporte, para citarlo en un expediente de la C.R.A. */
+}
+.titulo-portada {
+  font-family: var(--font-display);
+  font-size: 40px;
+  line-height: 44px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.titulo-1 {
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.titulo-2 {
+  font-family: var(--font-display);
+  font-size: 21px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.cuerpo {
+  font-family: var(--font-texto);
+  font-size: 17px;
+  line-height: 26px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.cuerpo-chico {
+  font-family: var(--font-texto);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.etiqueta {
+  font-family: var(--font-texto);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.coordenada {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.codigo {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
