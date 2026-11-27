@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import useSWR from 'swr';
 import { Activity, AlertTriangle, Flame, Radio } from 'lucide-react';
@@ -19,6 +20,7 @@ const MapaCalorLanding = dynamic(() => import('./MapaCalorLanding'), {
 
 export default function LandingMetricasYMapa() {
   const { reportes } = useApp();
+  const [selectedSensorId, setSelectedSensorId] = useState<string | null>(null);
 
   const { data: sensores = getSensoresSimulados() } = useSWR<SensorIoT[]>(
     '/hackaton/api/sensores',
@@ -37,6 +39,8 @@ export default function LandingMetricasYMapa() {
     { refreshInterval: 15000, keepPreviousData: true }
   );
 
+  const sensorActivo = sensores.find((s) => s.id === selectedSensorId) || null;
+
   const totalReportes = reportes.length;
   const reportesAlta = reportes.filter((r) => r.prioridad === 'ALTA').length;
   const reportesValidados = reportes.filter((r) =>
@@ -45,14 +49,25 @@ export default function LandingMetricasYMapa() {
 
   const sensoresAlerta = sensores.filter((s) => s.estado !== 'OPTIMO').length;
   const n = sensores.length || 1;
-  const avgTemp = (sensores.reduce((acc, s) => acc + (s.temperatura_agua_c ?? 0), 0) / n).toFixed(1);
-  const avgOxigeno = (sensores.reduce((acc, s) => acc + (s.oxigeno_disuelto_mg_l ?? 0), 0) / n).toFixed(2);
-  const avgPh = (sensores.reduce((acc, s) => acc + (s.ph ?? 0), 0) / n).toFixed(2);
-  const avgCe = (sensores.reduce((acc, s) => acc + (s.conductividad_ms_cm ?? 0), 0) / n).toFixed(1);
-  const avgSalinidad = (sensores.reduce((acc, s) => acc + (s.salinidad_ppt ?? 0), 0) / n).toFixed(1);
-  const avgTds = Math.round(
-    sensores.reduce((acc, s) => acc + (s.solidos_totales_disueltos_ppm ?? 0), 0) / n
-  );
+
+  const valTemp = sensorActivo
+    ? sensorActivo.temperatura_agua_c.toFixed(1)
+    : (sensores.reduce((acc, s) => acc + (s.temperatura_agua_c ?? 0), 0) / n).toFixed(1);
+  const valOxigeno = sensorActivo
+    ? sensorActivo.oxigeno_disuelto_mg_l.toFixed(2)
+    : (sensores.reduce((acc, s) => acc + (s.oxigeno_disuelto_mg_l ?? 0), 0) / n).toFixed(2);
+  const valPh = sensorActivo
+    ? sensorActivo.ph.toFixed(2)
+    : (sensores.reduce((acc, s) => acc + (s.ph ?? 0), 0) / n).toFixed(2);
+  const valCe = sensorActivo
+    ? sensorActivo.conductividad_ms_cm.toFixed(1)
+    : (sensores.reduce((acc, s) => acc + (s.conductividad_ms_cm ?? 0), 0) / n).toFixed(1);
+  const valSalinidad = sensorActivo
+    ? sensorActivo.salinidad_ppt.toFixed(1)
+    : (sensores.reduce((acc, s) => acc + (s.salinidad_ppt ?? 0), 0) / n).toFixed(1);
+  const valTds = sensorActivo
+    ? Math.round(sensorActivo.solidos_totales_disueltos_ppm ?? 0)
+    : Math.round(sensores.reduce((acc, s) => acc + (s.solidos_totales_disueltos_ppm ?? 0), 0) / n);
 
   return (
     <section className="space-y-4">
@@ -65,8 +80,7 @@ export default function LandingMetricasYMapa() {
             </h2>
           </div>
           <p className="cuerpo-chico text-[var(--tinta-suave)] mt-1">
-            Indicadores de reportes comunitarios y las 6 variables fisicoquímicas medidas por las{' '}
-            <b>{sensores.length} estaciones IoT</b> en tiempo real.
+            Haz clic en cualquier estación IoT abajo o en el mapa para ver sus 6 variables en tiempo real.
           </p>
         </div>
       </div>
@@ -105,13 +119,86 @@ export default function LandingMetricasYMapa() {
         </div>
       </div>
 
-      {/* 6 variables IoT con sus nuevos iconos */}
+      {/* Selector interactivo de estación IoT */}
+      <div className="bg-[var(--superficie)] border border-[var(--borde)] rounded-[12px] p-3 space-y-2.5">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <span className="text-xs font-bold uppercase tracking-wider text-[var(--tinta-suave)]">
+            {sensorActivo ? (
+              <>
+                Estación seleccionada:{' '}
+                <b className="text-[var(--tinta)]">
+                  {sensorActivo.codigo} · {sensorActivo.nombre}
+                </b>{' '}
+                ({sensorActivo.sector_nombre})
+              </>
+            ) : (
+              `Promedio general de las ${sensores.length} estaciones IoT`
+            )}
+          </span>
+          {sensorActivo && (
+            <span
+              className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase ${
+                sensorActivo.estado === 'CRITICO'
+                  ? 'bg-red-100 text-red-800'
+                  : sensorActivo.estado === 'ALERTA'
+                  ? 'bg-amber-100 text-amber-800'
+                  : 'bg-emerald-100 text-emerald-800'
+              }`}
+            >
+              {sensorActivo.estado} · {sensorActivo.estado_label}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <button
+            type="button"
+            onClick={() => setSelectedSensorId(null)}
+            className={`px-3 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer shrink-0 ${
+              !sensorActivo
+                ? 'bg-[var(--acento)] text-white border-[var(--acento)]'
+                : 'bg-[var(--fondo)] text-[var(--tinta-suave)] border-[var(--borde)] hover:border-[var(--acento)]'
+            }`}
+          >
+            Todas (Promedio)
+          </button>
+          {sensores.map((s) => {
+            const active = selectedSensorId === s.id;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setSelectedSensorId(active ? null : s.id)}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer shrink-0 inline-flex items-center gap-1.5 ${
+                  active
+                    ? 'bg-[var(--mangle-negro)] text-white border-[var(--mangle-negro)]'
+                    : 'bg-[var(--fondo)] text-[var(--tinta)] border-[var(--borde)] hover:border-[var(--cienaga)]'
+                }`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    s.estado === 'CRITICO'
+                      ? 'bg-red-500'
+                      : s.estado === 'ALERTA'
+                      ? 'bg-amber-400'
+                      : 'bg-emerald-400'
+                  }`}
+                />
+                <span className="font-mono">{s.codigo}</span>
+                <span className="hidden sm:inline truncate max-w-[140px]">{s.nombre}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 6 variables IoT con sus nuevos iconos (cambian según estación seleccionada) */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
         <div className="bg-[var(--superficie)] border border-[var(--borde)] rounded-[12px] p-3.5 flex items-center gap-3">
           <IconTemp className="w-9 h-9 shrink-0" />
           <div className="min-w-0">
             <div className="text-[10px] font-bold uppercase text-[var(--tinta-suave)] truncate">Temp. Agua</div>
-            <div className="text-lg font-black font-mono text-[var(--tinta)]">{avgTemp} °C</div>
+            <div className="text-lg font-black font-mono text-[var(--tinta)]">{valTemp} °C</div>
           </div>
         </div>
 
@@ -119,7 +206,7 @@ export default function LandingMetricasYMapa() {
           <IconO2 className="w-9 h-9 shrink-0" />
           <div className="min-w-0">
             <div className="text-[10px] font-bold uppercase text-[var(--tinta-suave)] truncate">Oxígeno O₂</div>
-            <div className="text-lg font-black font-mono text-teal-800">{avgOxigeno} mg/L</div>
+            <div className="text-lg font-black font-mono text-teal-800">{valOxigeno} mg/L</div>
           </div>
         </div>
 
@@ -127,7 +214,7 @@ export default function LandingMetricasYMapa() {
           <IconPh className="w-9 h-9 shrink-0" />
           <div className="min-w-0">
             <div className="text-[10px] font-bold uppercase text-[var(--tinta-suave)] truncate">Potencial pH</div>
-            <div className="text-lg font-black font-mono text-[var(--tinta)]">{avgPh}</div>
+            <div className="text-lg font-black font-mono text-[var(--tinta)]">{valPh}</div>
           </div>
         </div>
 
@@ -135,7 +222,7 @@ export default function LandingMetricasYMapa() {
           <IconCE className="w-9 h-9 shrink-0" />
           <div className="min-w-0">
             <div className="text-[10px] font-bold uppercase text-[var(--tinta-suave)] truncate">Conduct. CE</div>
-            <div className="text-lg font-black font-mono text-[var(--tinta)]">{avgCe} mS/cm</div>
+            <div className="text-lg font-black font-mono text-[var(--tinta)]">{valCe} mS/cm</div>
           </div>
         </div>
 
@@ -143,7 +230,7 @@ export default function LandingMetricasYMapa() {
           <IconSal className="w-9 h-9 shrink-0" />
           <div className="min-w-0">
             <div className="text-[10px] font-bold uppercase text-[var(--tinta-suave)] truncate">Salinidad</div>
-            <div className="text-lg font-black font-mono text-cyan-800">{avgSalinidad} ppt</div>
+            <div className="text-lg font-black font-mono text-cyan-800">{valSalinidad} ppt</div>
           </div>
         </div>
 
@@ -152,14 +239,19 @@ export default function LandingMetricasYMapa() {
           <div className="min-w-0">
             <div className="text-[10px] font-bold uppercase text-[var(--tinta-suave)] truncate">Sólidos TDS</div>
             <div className="text-lg font-black font-mono text-[var(--tinta)]">
-              {avgTds.toLocaleString('es-CO')} ppm
+              {valTds.toLocaleString('es-CO')} ppm
             </div>
           </div>
         </div>
       </div>
 
       {/* Mapa de calor */}
-      <MapaCalorLanding reportes={reportes} sensores={sensores} />
+      <MapaCalorLanding
+        reportes={reportes}
+        sensores={sensores}
+        selectedSensorId={selectedSensorId}
+        onSelectSensor={setSelectedSensorId}
+      />
 
       {/* Leyenda del mapa de calor */}
       <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--tinta-suave)] bg-[var(--superficie)] border border-[var(--borde)] rounded-[12px] px-4 py-2.5">
@@ -177,7 +269,7 @@ export default function LandingMetricasYMapa() {
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="w-3 h-3 rounded-full bg-teal-500 border border-slate-800 inline-block" />
-          Estación IoT en vivo
+          Estación IoT en vivo (clic para inspeccionar)
         </span>
       </div>
     </section>

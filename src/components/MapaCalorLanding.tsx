@@ -7,9 +7,16 @@ import type { ReporteCiudadano, SensorIoT } from '@/lib/types';
 interface MapaCalorLandingProps {
   reportes: ReporteCiudadano[];
   sensores: SensorIoT[];
+  selectedSensorId?: string | null;
+  onSelectSensor?: (id: string) => void;
 }
 
-export default function MapaCalorLanding({ reportes, sensores }: MapaCalorLandingProps) {
+export default function MapaCalorLanding({
+  reportes,
+  sensores,
+  selectedSensorId = null,
+  onSelectSensor,
+}: MapaCalorLandingProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
@@ -80,25 +87,34 @@ export default function MapaCalorLanding({ reportes, sensores }: MapaCalorLandin
         .addTo(group);
     });
 
-    // Estaciones de sensores IoT
+    // Estaciones de sensores IoT (clicables para actualizar tarjetas)
     sensores.forEach((s) => {
+      const isSelected = selectedSensorId === s.id;
       const sColor =
         s.estado === 'CRITICO' ? '#e11d48' : s.estado === 'ALERTA' ? '#f59e0b' : '#0d9488';
-      L.circleMarker([s.lat, s.lon], {
-        radius: 6,
-        color: '#0f172a',
-        weight: 2,
+      const marker = L.circleMarker([s.lat, s.lon], {
+        radius: isSelected ? 10 : 7,
+        color: isSelected ? '#ffffff' : '#0f172a',
+        weight: isSelected ? 3 : 2,
         fillColor: sColor,
-        fillOpacity: 0.95,
+        fillOpacity: 1,
       })
         .bindPopup(
           `<div style="font-size:12px"><strong>${s.codigo} · ${s.nombre}</strong><br/>Salinidad: <b>${s.salinidad_ppt} ppt</b> · O₂: <b>${s.oxigeno_disuelto_mg_l} mg/L</b><br/>Estado: <b>${s.estado}</b></div>`
         )
         .addTo(group);
+
+      if (onSelectSensor) {
+        marker.on('click', () => onSelectSensor(s.id));
+      }
+
+      if (isSelected) {
+        map.panTo([s.lat, s.lon], { animate: true });
+      }
     });
 
     map.invalidateSize();
-  }, [reportes, sensores]);
+  }, [reportes, sensores, selectedSensorId, onSelectSensor]);
 
   return (
     <div className="relative z-0 isolate rounded-[14px] overflow-hidden border border-[var(--borde)] bg-slate-100">
