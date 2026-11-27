@@ -136,6 +136,8 @@ export default function TableroCRA({
   const [filtroEstado, setFiltroEstado] = useState('');
   const [busquedaTexto, setBusquedaTexto] = useState('');
   const [actualizandoEstadoId, setActualizandoEstadoId] = useState<string | null>(null);
+  const [paginaActual, setPaginaActual] = useState(1);
+  const POR_PAGINA = 10;
 
   // Red de Sensores IoT
   const [sensores, setSensores] = useState<SensorIoT[]>(() => getSensoresSimulados());
@@ -347,6 +349,17 @@ export default function TableroCRA({
     if (filtroEstadoSensor && s.estado !== filtroEstadoSensor) return false;
     return true;
   });
+
+  const totalPaginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
+  const paginaSegura = Math.min(paginaActual, totalPaginas);
+  const paginados = filtrados.slice(
+    (paginaSegura - 1) * POR_PAGINA,
+    paginaSegura * POR_PAGINA
+  );
+
+  useEffect(() => {
+    setPaginaActual(1);
+  }, [filtroSector, filtroPrioridad, filtroEstado, busquedaTexto]);
 
   const pendientes = reportes.filter((r) => r.sync_status === 'pendiente' || r.estado_cra === 'recibido').length;
   const prioridadAlta = reportes.filter((r) => r.prioridad === 'ALTA').length;
@@ -818,7 +831,7 @@ export default function TableroCRA({
               </div>
             ) : (
               <div className="divide-y divide-slate-100">
-                {filtrados.map((rep) => {
+                {paginados.map((rep) => {
                   const codExp = formatCodigoExpediente(rep.local_id, rep.remote_id);
                   const isUpdating = actualizandoEstadoId === String(rep.local_id);
 
@@ -958,6 +971,49 @@ export default function TableroCRA({
                     </div>
                   );
                 })}
+
+                {totalPaginas > 1 && (
+                  <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between flex-wrap gap-3">
+                    <span className="text-xs text-slate-600">
+                      Mostrando{' '}
+                      <b>{(paginaSegura - 1) * POR_PAGINA + 1}</b>–
+                      <b>{Math.min(paginaSegura * POR_PAGINA, filtrados.length)}</b> de{' '}
+                      <b>{filtrados.length}</b> reportes
+                    </span>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <button
+                        type="button"
+                        disabled={paginaSegura <= 1}
+                        onClick={() => setPaginaActual((prev) => Math.max(1, prev - 1))}
+                        className="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        Anterior
+                      </button>
+                      {Array.from({ length: totalPaginas }, (_, idx) => idx + 1).map((num) => (
+                        <button
+                          key={num}
+                          type="button"
+                          onClick={() => setPaginaActual(num)}
+                          className={`min-w-[32px] px-2.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition ${
+                            num === paginaSegura
+                              ? 'bg-[var(--acento)] text-white border-[var(--acento)]'
+                              : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                          }`}
+                        >
+                          {num}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        disabled={paginaSegura >= totalPaginas}
+                        onClick={() => setPaginaActual((prev) => Math.min(totalPaginas, prev + 1))}
+                        className="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        Siguiente
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
