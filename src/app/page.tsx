@@ -4,6 +4,7 @@ import path from 'path';
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import DatosAbiertosPublicos from '@/components/DatosAbiertosPublicos';
+import LandingAnimations from '@/components/LandingAnimations';
 import LandingMetricasYMapa from '@/components/LandingMetricasYMapa';
 import type { SectorResumen } from '@/lib/types';
 
@@ -121,7 +122,7 @@ export default function LandingPage() {
   return (
     <div className="space-y-24 pb-8">
       {/* Portada */}
-      <section className="relative overflow-hidden rounded-[12px] bg-[var(--mangle-negro)]">
+      <section className="relative overflow-hidden rounded-[12px] bg-[var(--mangle-negro)] animate-hero-in">
         <img
           src="/hackaton/images/landing/hero-manglar.jpg"
           alt="Raíces de mangle rojo sobre agua quieta al amanecer en la costa Caribe del Atlántico"
@@ -173,7 +174,9 @@ export default function LandingPage() {
       </section>
 
       {/* Cifras */}
-      <section aria-label="Cifras del manglar del Atlántico">
+      <LandingAnimations />
+
+      <section id="cifras" aria-label="Cifras del manglar del Atlántico" className="reveal-section scroll-mt-24">
         <dl className="grid grid-cols-2 border-y border-[var(--borde)] lg:grid-cols-4">
           {cifras.map((c, i) => (
             <div
@@ -203,7 +206,7 @@ export default function LandingPage() {
       </section>
 
       {/* Cómo funciona */}
-      <section className="space-y-16">
+      <section id="como-funciona" className="space-y-16 reveal-section scroll-mt-24">
         <div className="max-w-2xl space-y-3">
           <Eyebrow>Cómo funciona</Eyebrow>
           <h2
@@ -263,7 +266,7 @@ export default function LandingPage() {
 
       {/* Sectores */}
       {sectores.length > 0 && (
-        <section className="grid gap-10 lg:grid-cols-[1fr_1.6fr] lg:gap-16">
+        <section id="sectores" className="grid gap-10 lg:grid-cols-[1fr_1.6fr] lg:gap-16 reveal-section scroll-mt-24">
           <div className="space-y-4 lg:sticky lg:top-28 lg:self-start">
             <Eyebrow>Territorio</Eyebrow>
             <h2
@@ -310,7 +313,7 @@ export default function LandingPage() {
       )}
 
       {/* Comunidades */}
-      <section className="space-y-10">
+      <section id="poblacion" className="space-y-10 reveal-section scroll-mt-24">
         <div className="grid gap-6 lg:grid-cols-[1fr_1.6fr] lg:gap-16">
           <div className="space-y-4">
             <Eyebrow>Comunidades</Eyebrow>
@@ -391,13 +394,13 @@ export default function LandingPage() {
       </section>
 
       {/* Métricas en vivo + mapa de calor */}
-      <LandingMetricasYMapa />
+      <div id="monitoreo-vivo" className="reveal-section scroll-mt-24"><LandingMetricasYMapa /></div>
 
       {/* Datos abiertos */}
-      <DatosAbiertosPublicos />
+      <div className="reveal-section scroll-mt-24"><DatosAbiertosPublicos /></div>
 
       {/* Cierre */}
-      <section className="relative overflow-hidden rounded-[12px] bg-[var(--mangle-negro)] px-6 py-16 sm:px-12 lg:px-16">
+      <section className="relative overflow-hidden rounded-[12px] bg-[var(--mangle-negro)] px-6 py-16 sm:px-12 lg:px-16 reveal-section">
         <svg
           aria-hidden="true"
           viewBox="0 0 1200 120"
