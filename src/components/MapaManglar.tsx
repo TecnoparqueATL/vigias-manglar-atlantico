@@ -210,8 +210,8 @@ export default function MapaManglar({
       ref={containerRef}
       className={
         mode === 'mini'
-          ? 'h-60 w-full rounded-[12px] border border-[var(--borde)] overflow-hidden'
-          : 'h-[440px] w-full rounded-[12px] border border-[var(--borde)] overflow-hidden'
+          ? 'relative z-0 isolate h-60 w-full rounded-[12px] border border-[var(--borde)] overflow-hidden'
+          : 'relative z-0 isolate h-[440px] w-full rounded-[12px] border border-[var(--borde)] overflow-hidden'
       }
     />
   );

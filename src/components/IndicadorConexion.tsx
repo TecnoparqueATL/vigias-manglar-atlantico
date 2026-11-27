@@ -38,31 +38,33 @@ export default function IndicadorConexion({ pendingCount, onSync }: IndicadorCon
   };
 
   return (
-    <div className="flex items-center gap-2 flex-wrap">
+    <div className="flex items-center gap-2 shrink-0">
       <span
-        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${
+        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-bold border transition ${
           online
             ? 'bg-[#163a2c] text-[#3ccbbe] border-[#3ccbbe]/40'
             : 'bg-[#3a2f17] text-[#f2b84b] border-[#f2b84b]/40'
         }`}
       >
         {online ? (
-          <Wifi className="w-4 h-4" strokeWidth={2} />
+          <Wifi className="w-3.5 h-3.5" strokeWidth={2} />
         ) : (
-          <WifiOff className="w-4 h-4" strokeWidth={2} />
+          <WifiOff className="w-3.5 h-3.5" strokeWidth={2} />
         )}
-        {online ? 'En línea' : 'Sin internet'}
+        <span>{online ? 'En línea' : 'Sin red'}</span>
       </span>
 
-      <button
-        type="button"
-        onClick={handleManualSync}
-        disabled={syncing}
-        className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-[#eef6f3] border border-white/20 rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer disabled:opacity-60"
-      >
-        <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} strokeWidth={2} />
-        Sincronizar ({pendingCount})
-      </button>
+      {pendingCount > 0 && (
+        <button
+          type="button"
+          onClick={handleManualSync}
+          disabled={syncing}
+          className="inline-flex items-center gap-1 bg-white/10 hover:bg-white/20 text-[#eef6f3] border border-white/20 rounded-xl px-2.5 py-1 text-[11px] sm:text-xs font-bold transition cursor-pointer disabled:opacity-60"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} strokeWidth={2} />
+          <span>Sync ({pendingCount})</span>
+        </button>
+      )}
     </div>
   );
 }
