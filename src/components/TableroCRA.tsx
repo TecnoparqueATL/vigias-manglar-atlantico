@@ -176,6 +176,27 @@ export default function TableroCRA({
     }
   }, []);
 
+  // Auto-actualización de sensores IoT cada 10 segundos
+  useEffect(() => {
+    const syncSilencioso = async () => {
+      try {
+        const res = await fetch('/hackaton/api/sensores', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.ok && Array.isArray(data.sensores)) {
+            setSensores(data.sensores);
+            return;
+          }
+        }
+      } catch {
+        // fallback local
+      }
+      setSensores(getSensoresSimulados());
+    };
+    const timer = setInterval(syncSilencioso, 10000);
+    return () => clearInterval(timer);
+  }, []);
+
   // Actualizar telemetría de sensores desde API
   const refrescarSensores = async () => {
     setCargandoSensores(true);
@@ -650,7 +671,13 @@ export default function TableroCRA({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {sectores.map((s) => {
-                const deZona = reportes.filter((r) => r.sector === s.sector);
+                const normSec = (v: string) =>
+                  String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                const sKey = normSec(s.sector).split(' ')[0];
+                const deZona = reportes.filter((r) => {
+                  const rv = normSec(r.sector);
+                  return rv === normSec(s.sector) || (sKey && rv.includes(sKey));
+                });
                 const totalZona = deZona.length;
                 const altaZona = deZona.filter((r) => r.prioridad === 'ALTA').length;
                 const pendientesZona = deZona.filter(
@@ -801,12 +828,24 @@ export default function TableroCRA({
                       className="p-4 hover:bg-slate-50/80 transition flex flex-col md:flex-row md:items-center justify-between gap-4"
                     >
                       <div className="flex items-start gap-3 flex-1">
-                        <div className="w-14 h-14 rounded-xl bg-slate-900 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center relative">
+                        <div className="w-20 h-20 rounded-xl bg-slate-900 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center relative">
                           {rep.video_data_url && rep.video_data_url !== 'false' ? (
-                            <div className="w-full h-full flex flex-col items-center justify-center bg-cyan-950 text-cyan-400">
-                              <Video className="w-5 h-5" />
-                              <span className="text-[8px] font-bold uppercase mt-0.5">Video</span>
-                            </div>
+                            <video
+                              controls
+                              playsInline
+                              muted
+                              preload="metadata"
+                              onClick={(e) => e.stopPropagation()}
+                              className="w-full h-full object-cover bg-black"
+                            >
+                              {rep.video_data_url.startsWith('data:video/quicktime') && (
+                                <source
+                                  src={rep.video_data_url.replace('data:video/quicktime', 'data:video/mp4')}
+                                  type="video/mp4"
+                                />
+                              )}
+                              <source src={rep.video_data_url} />
+                            </video>
                           ) : (rep.foto_data_url && rep.foto_data_url !== 'false') || (rep.fotos && rep.fotos.length > 0) ? (
                             <img
                               src={rep.foto_data_url && rep.foto_data_url !== 'false' ? rep.foto_data_url : rep.fotos![0]}
@@ -1372,11 +1411,19 @@ export default function TableroCRA({
                   </div>
                   <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-black">
                     <video
-                      src={modalRep.video_data_url}
                       controls
                       playsInline
+                      preload="metadata"
                       className="w-full max-h-64 object-contain bg-black"
-                    />
+                    >
+                      {modalRep.video_data_url.startsWith('data:video/quicktime') && (
+                        <source
+                          src={modalRep.video_data_url.replace('data:video/quicktime', 'data:video/mp4')}
+                          type="video/mp4"
+                        />
+                      )}
+                      <source src={modalRep.video_data_url} />
+                    </video>
                   </div>
                 </div>
               )}

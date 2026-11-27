@@ -15,6 +15,13 @@ import {
 } from '@/lib/indexeddb';
 import type { ReglasCRA, ReporteCiudadano, SectorResumen } from '@/lib/types';
 
+const SECTOR_SLUG_TO_NOMBRE: Record<string, string> = {
+  mallorquin: 'Mallorquín – Bocas de Ceniza',
+  puerto_colombia: 'Puerto Colombia – Balboa – Puerto Velero',
+  tubara_juan_acosta: 'Tubará – Juan de Acosta',
+  totumo_galerazamba: 'Totumo – Astilleros – Galerazamba',
+};
+
 export interface ToastItem {
   id: number;
   msg: string;
@@ -99,7 +106,7 @@ export function AppProvider({
 
     if (typeof navigator !== 'undefined' && navigator.onLine) {
       try {
-        const res = await fetch('/hackaton/api/reportes');
+        const res = await fetch('/hackaton/api/reportes', { cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
           const items = Array.isArray(data)
@@ -142,13 +149,13 @@ export function AppProvider({
               lat: Number(r.latitud ?? r.lat ?? 0),
               lon: Number(r.longitud ?? r.lon ?? 0),
               accuracy: Number(r.precision_gps ?? r.accuracy ?? 15),
-              sector: String(r.sector_nombre || r.sector_id || r.sector || 'Atlántico'),
+              sector: String(r.sector_nombre || SECTOR_SLUG_TO_NOMBRE[String(r.sector_id || '').toLowerCase()] || r.sector || r.sector_id || 'Atlántico'),
               prioridad: String(r.prioridad || 'MEDIA').toUpperCase() as ReporteCiudadano['prioridad'],
               dentro_manglar: Boolean(r.dentro_poligono ?? r.dentro_manglar),
               confiabilidad_gps: String(
                 r.confiabilidad_gps || 'MEDIA'
               ).toUpperCase() as ReporteCiudadano['confiabilidad_gps'],
-              foto_data_url: rawFoto,
+              foto_data_url: rawFoto || (fotosList && fotosList[0]) || null,
               fotos: fotosList,
               video_data_url: rawVideo,
               audio_transcript: r.audio_transcript ? String(r.audio_transcript) : undefined,
@@ -202,16 +209,18 @@ export function AppProvider({
     };
     window.addEventListener('online', onOnline);
 
-    // Verificación periódica en segundo plano cada 12 segundos
+    // Verificación periódica en segundo plano cada 8 segundos (sincroniza pendientes y actualiza lista)
     const timerSync = setInterval(() => {
       if (typeof navigator !== 'undefined' && navigator.onLine) {
         contarReportesPendientes().then((count) => {
           if (count > 0) {
             sincronizarPendientes();
+          } else {
+            refrescarReportes();
           }
         });
       }
-    }, 12000);
+    }, 8000);
 
     Promise.all([
       fetch('/hackaton/datos/procesados/manglar_probable_2025.geojson').then((r) =>
