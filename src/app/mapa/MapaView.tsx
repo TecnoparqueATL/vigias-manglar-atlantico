@@ -96,6 +96,25 @@ export default function MapaView({ sectores, carbonoTotal }: Props) {
         ))}
       </div>
 
+      {/* Leyenda Prioridades C.R.A. */}
+      {visibleLayers.prioridades && (
+        <div className="flex flex-wrap items-center gap-4 px-1 cuerpo-chico text-[var(--tinta-suave)]">
+          <span className="font-bold text-[var(--tinta)]">Prioridades C.R.A.:</span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3 h-3 rounded-sm inline-block" style={{ background: '#dc2626' }} />
+            Alta
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3 h-3 rounded-sm inline-block" style={{ background: '#ea580c' }} />
+            Media
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3 h-3 rounded-sm inline-block" style={{ background: '#16a34a' }} />
+            Baja
+          </span>
+        </div>
+      )}
+
       {/* Mapa */}
       <div className="relative z-0 isolate rounded-[12px] overflow-hidden border border-[var(--borde)]">
         <MapaManglar

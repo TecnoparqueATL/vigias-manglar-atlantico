@@ -44,6 +44,9 @@ export interface ReporteCiudadano {
   dentro_manglar: boolean;
   confiabilidad_gps: 'ALTA' | 'MEDIA' | 'BAJA';
   foto_data_url: string | null;
+  fotos?: string[];
+  video_data_url?: string | null;
+  audio_transcript?: string;
   foto_hash: string | null;
   ia_confidence_score: number;
   ia_detalle: string;

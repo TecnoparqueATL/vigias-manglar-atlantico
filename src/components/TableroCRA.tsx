@@ -739,8 +739,41 @@ export default function TableroCRA({
 
             {/* Contenido del Expediente */}
             <div className="p-4 sm:p-5 space-y-3.5 text-xs text-slate-700">
-              {/* Fotografía de Evidencia con Símbolo Oficial C.R.A. */}
-              {modalRep.foto_data_url ? (
+              {/* Evidencia Multimedia (Video o Fotos) */}
+              {modalRep.video_data_url ? (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-cyan-800">
+                    <span>Evidencia de Video de Terreno (máx 10s)</span>
+                  </div>
+                  <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-black">
+                    <video
+                      src={modalRep.video_data_url}
+                      controls
+                      className="w-full max-h-64 object-contain bg-black"
+                    />
+                  </div>
+                </div>
+              ) : modalRep.fotos && modalRep.fotos.length > 0 ? (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
+                    <span>Evidencia Fotográfica ({modalRep.fotos.length} fotos adjuntas)</span>
+                  </div>
+                  <div className={`grid gap-2 ${modalRep.fotos.length === 1 ? 'grid-cols-1' : modalRep.fotos.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+                    {modalRep.fotos.map((f, i) => (
+                      <div key={i} className="relative rounded-xl overflow-hidden border border-slate-200 aspect-square bg-slate-900">
+                        <img
+                          src={f}
+                          alt={`Evidencia ${i + 1}`}
+                          className="w-full h-full object-cover"
+                        />
+                        <span className="absolute bottom-1 right-1 bg-black/60 text-white text-[9px] font-mono px-1 rounded">
+                          #{i + 1}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : modalRep.foto_data_url ? (
                 <div className="relative rounded-xl overflow-hidden border border-slate-200 max-h-64 bg-slate-900">
                   <img
                     src={modalRep.foto_data_url}
@@ -758,7 +791,17 @@ export default function TableroCRA({
                 </div>
               ) : (
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center text-slate-400 text-xs">
-                  Sin fotografía adjunta en el reporte.
+                  Sin evidencia multimedia adjunta en el reporte.
+                </div>
+              )}
+
+              {/* Transcripción de Voz si fue grabado con manos libres */}
+              {modalRep.audio_transcript && (
+                <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-xl text-xs text-emerald-950">
+                  <strong className="block text-[10px] uppercase font-bold tracking-wider text-emerald-800 mb-1">
+                    Dictado por Voz (Modo Manos Ocupadas):
+                  </strong>
+                  <p className="italic font-medium">"{modalRep.audio_transcript}"</p>
                 </div>
               )}
 

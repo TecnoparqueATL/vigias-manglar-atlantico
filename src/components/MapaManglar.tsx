@@ -173,12 +173,12 @@ export default function MapaManglar({
         const l = L.geoJSON(prioridadesGeo, {
           style: (f) => {
             const prio = String(f?.properties?.prioridad || f?.properties?.nivel || '').toLowerCase();
-            const color = prio.includes('alta')
-              ? '#b8382f'
-              : prio.includes('media')
-              ? '#8a5a00'
-              : '#246b4a';
-            return { color, weight: 2, fillOpacity: 0.35 };
+            const color = prio.includes('alt')
+              ? '#dc2626'
+              : prio.includes('medi')
+              ? '#ea580c'
+              : '#16a34a';
+            return { color, fillColor: color, weight: 1.5, fillOpacity: 0.4 };
           },
           onEachFeature: (f, layer) => {
             const p = (f.properties || {}) as Record<string, unknown>;
