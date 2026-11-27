@@ -1,0 +1,65 @@
+export interface SectorResumen {
+  zona: number;
+  sector: string;
+  referencia_ha: number;
+  segura_ha: number;
+  media_ha: number;
+  intermedia_ha: number;
+  alta_coincide_ha: number;
+  probable_coincide_ha: number;
+  probable_coincide2_ha: number;
+  perdida_ha: number;
+  ganancia_ha: number;
+  altura_mediana_m: number;
+  altura_p90_m: number;
+  bbox_wgs84: [number, number, number, number];
+  centro_wgs84: { lon: number; lat: number };
+}
+
+export interface EvaluacionEspacial {
+  sector: string;
+  zona_id: number | null;
+  distancia_sector_km: number;
+  dentro_manglar: boolean;
+  en_parche_riesgo: boolean;
+  parche_info: Record<string, unknown> | null;
+  prioridad: 'ALTA' | 'MEDIA' | 'REVISION';
+  etiqueta_zona: string;
+  confiabilidad_gps: 'ALTA' | 'MEDIA' | 'BAJA';
+  fuera_de_rango: boolean;
+}
+
+export interface ReporteCiudadano {
+  local_id: string;
+  created_at: string;
+  tipo: string;
+  perfil: string;
+  descripcion: string;
+  lat: number;
+  lon: number;
+  accuracy: number;
+  sector: string;
+  prioridad: 'ALTA' | 'MEDIA' | 'REVISION';
+  dentro_manglar: boolean;
+  confiabilidad_gps: 'ALTA' | 'MEDIA' | 'BAJA';
+  foto_data_url: string | null;
+  foto_hash: string | null;
+  ia_confidence_score: number;
+  ia_detalle: string;
+  estado_cra: string;
+  sync_status: 'pendiente' | 'sincronizado';
+}
+
+export interface TelemetriaSector {
+  temp: number | string;
+  wind: number | string;
+  rain: number | string;
+  wave: number | string;
+  humidity?: number | string;
+  source: string;
+}
+
+export interface ReglasCRA {
+  estados_flujo_cra?: string[];
+  listas_chequeo_res_1263_2018?: Record<string, string[]>;
+}
