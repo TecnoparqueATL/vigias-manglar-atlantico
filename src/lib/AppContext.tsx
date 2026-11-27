@@ -171,6 +171,8 @@ export function AppProvider({
               ia_es_spam: typeof r.ia_es_spam === 'boolean' ? r.ia_es_spam : null,
               ia_coincide_reporte: typeof r.ia_coincide_reporte === 'boolean' ? r.ia_coincide_reporte : null,
               ia_tipo_amenaza: r.ia_tipo_amenaza ? String(r.ia_tipo_amenaza) : null,
+              contacto_privado: r.contacto_privado ? String(r.contacto_privado) : null,
+              nombre_actor: r.nombre_actor ? String(r.nombre_actor) : null,
               estado_cra: String(r.estado_expediente || r.estado || 'recibido'),
               sync_status: 'sincronizado',
             };

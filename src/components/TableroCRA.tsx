@@ -1580,8 +1580,28 @@ export default function TableroCRA({
                   <span className="text-[10px] text-slate-400 uppercase tracking-wider block font-medium">
                     Guardián Ciudadano
                   </span>
-                  <strong className="text-slate-900 font-bold">{modalRep.perfil}</strong>
+                  <strong className="text-slate-900 font-bold">
+                    {modalRep.nombre_actor || modalRep.perfil}
+                  </strong>
                 </div>
+                {modalRep.contacto_privado && (
+                  <div className="col-span-2 bg-cyan-50 border border-cyan-200 rounded-lg px-2.5 py-2 flex items-center justify-between gap-2">
+                    <div>
+                      <span className="text-[10px] text-cyan-700 uppercase tracking-wider block font-bold">
+                        Teléfono / Contacto SMS (Uso exclusivo C.R.A.)
+                      </span>
+                      <strong className="font-mono text-sm text-cyan-950">
+                        {modalRep.contacto_privado}
+                      </strong>
+                    </div>
+                    <a
+                      href={`tel:${modalRep.contacto_privado}`}
+                      className="px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-800 text-white text-xs font-bold transition"
+                    >
+                      Llamar
+                    </a>
+                  </div>
+                )}
                 <div>
                   <span className="text-[10px] text-slate-400 uppercase tracking-wider block font-medium">
                     Fecha y Hora

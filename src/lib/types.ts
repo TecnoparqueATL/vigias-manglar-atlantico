@@ -58,6 +58,8 @@ export interface ReporteCiudadano {
   ia_es_spam?: boolean | null;
   ia_coincide_reporte?: boolean | null;
   ia_tipo_amenaza?: string | null;
+  contacto_privado?: string | null;
+  nombre_actor?: string | null;
   estado_cra: string;
   sync_status: 'pendiente' | 'sincronizado';
 }
